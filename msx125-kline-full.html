@@ -3,17 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MSX125 K-Line By ช่างเกมส์</title>
+<title>MSX125 K-Line Diag</title>
 <style>
   :root{--red:#d71920;--bg:#f5f5f7;--card:#fff;--txt:#1d1d1f;--mut:#6e6e73}
   *{box-sizing:border-box}
   body{margin:0;font-family:system-ui,-apple-system,"Noto Sans Thai",sans-serif;background:var(--bg);color:var(--txt)}
   header{padding:14px 16px;background:#fff;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e5e5e5}
   header b span{color:var(--red)}
-  #st,.pill{font-size:12px;padding:4px 10px;border-radius:99px;background:#eee}
+  #st{font-size:12px;padding:4px 10px;border-radius:99px;background:#eee}
   #st.ok{background:#e3f6e8;color:#137333}
-  .pill{background:#fff3cd;color:#8a5a00}
-  .pill.full{background:#e3f6e8;color:#137333}
   main{padding:14px;max-width:560px;margin:auto}
   .card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
   .card h3{margin:0 0 10px;font-size:15px}
@@ -25,7 +23,7 @@
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
   .kv{background:var(--bg);border-radius:10px;padding:10px}
   .kv small{display:block;color:var(--mut);font-size:11px}
-  .kv b{font-size:20px;font-variant-numeric:tabular-nums}
+  .kv b{font-size:20px}
   ul{margin:6px 0 0;padding-left:18px}
   .kv em{display:block;font-style:normal;font-size:12px;font-weight:600;margin-top:2px}
   .rpm{background:#111;color:#fff;border-radius:14px;padding:14px;margin-top:12px}
@@ -36,21 +34,37 @@
   .bar.sm{height:6px;background:#ddd}
   .bar.sm i{background:var(--red)}
   .scale{display:flex;justify-content:space-between;font-size:10px;color:#888;margin-top:3px}
+  .kv b{font-variant-numeric:tabular-nums}
   .g{color:#137333}.y{color:#b26a00}.r{color:var(--red)}
-  input{font:inherit;width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;margin-top:4px}
+  input{font:inherit;width:100%;padding:8px;border:1px solid #ccc;border-radius:8px;margin-top:4px}
   .raw{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:10px;font-family:monospace;font-size:11px}
   .raw span{background:var(--bg);border-radius:6px;padding:4px;text-align:center}
   .raw span small{display:block;color:var(--mut);font-size:9px}
   .raw span.chg{background:#fde2e2}
+  #trial{font-size:12px;padding:4px 10px;border-radius:99px;background:#fff3cd;color:#8a6100;margin-left:6px}
+  #trial.ok{background:#e3f6e8;color:#137333}
+  #lock{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:99;padding:20px}
+  #lock .box{background:#fff;border-radius:18px;padding:20px;width:100%;max-width:360px}
+  #lock h3{margin:0 0 6px}
+  #lock input{margin:6px 0}
+  #lockErr{color:var(--red);font-size:13px;min-height:18px}
+  #map table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+  #map td,#map th{padding:2px;text-align:left}
+  #map input,#map select{padding:6px;margin:0;font-size:12px;width:100%}
   pre{background:#111;color:#9f9;font-size:11px;padding:10px;border-radius:10px;max-height:220px;overflow:auto;white-space:pre-wrap;margin:0}
-  #gate{position:fixed;inset:0;z-index:99;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:20px}
-  #gate[hidden]{display:none}
-  #gate .card{width:100%;max-width:380px;margin:0}
-  #gMsg{min-height:18px;margin-top:8px}
 </style>
 </head>
 <body>
-<header><b>MSX125 <span>K-Line</span> By <span>ช่างเกมส์</span></b><span><span id="trial" class="pill"></span> <span id="st">ยังไม่เชื่อมต่อ</span></span></header>
+<header><b>MSX125 <span>K-Line</span> Diag</b><span><span id="st">ยังไม่เชื่อมต่อ</span><span id="trial"></span> <button id="bOpenLock" style="width:auto;margin:0 0 0 6px;padding:4px 10px;font-size:12px;border-radius:99px">ปลดล็อก</button></span></header>
+<div id="lock"><div class="box">
+  <h3 id="lockTitle">หมดเวลาทดลองใช้</h3>
+  <div class="mut">ใส่ชื่อผู้ใช้และรหัสผ่านเพื่อปลดล็อกการใช้งานต่อ</div>
+  <input id="lUser" placeholder="ชื่อผู้ใช้" autocomplete="username" autocapitalize="none">
+  <input id="lPass" type="password" placeholder="รหัสผ่าน" autocomplete="current-password">
+  <div id="lockErr"></div>
+  <button class="pri" id="bUnlock">ปลดล็อก</button>
+  <button id="bLockCancel">ปิด (ทดลองต่อ)</button>
+</div></div>
 <main>
   <div class="card">
     <h3>การเชื่อมต่อ ECU (38770-K26-901)</h3>
@@ -80,12 +94,14 @@
       <button id="bLive" class="pri" disabled>เริ่มอ่าน</button>
       <button id="bStop" disabled>หยุด</button>
     </div>
+
     <div class="rpm">
       <small>รอบเครื่อง</small>
       <div><b id="vRpm">—</b> <span class="mut">rpm</span></div>
       <div class="bar"><i id="rpmBar"></i></div>
       <div class="scale"><span>0</span><span>5k</span><span>8.5k</span><span>10k</span></div>
     </div>
+
     <div class="grid">
       <div class="kv"><small>แบตเตอรี่</small><b id="vBat">—</b><em id="sBat"></em></div>
       <div class="kv"><small>คันเร่ง TPS</small><b id="vTps">—</b><div class="bar sm"><i id="tpsBar"></i></div></div>
@@ -96,7 +112,8 @@
       <div class="kv"><small>แรงดันท่อไอดี (MAP)</small><b id="vMap">—</b></div>
       <div class="kv"><small>รอบต่อวินาที</small><b id="vHz">—</b></div>
     </div>
-    <details style="margin-top:12px">
+
+    <details open style="margin-top:12px">
       <summary class="mut">ตั้งค่าตำแหน่ง O2 / ดูค่าดิบ</summary>
       <div class="mut" style="margin:8px 0">ยังไม่รู้แน่ว่า K26 เก็บค่า O2 ไว้ที่ไบต์ไหน ให้บิดเร่งแล้วปล่อยตอนเครื่องร้อน ไบต์ที่แกว่งราว 0.1–0.9V คือ O2 จากนั้นใส่ตำแหน่งที่นี่ หรือกด "สแกนตาราง" เพื่อหาในตารางอื่น</div>
       <div class="row">
@@ -104,7 +121,20 @@
         <label class="mut">ไบต์ที่<input id="o2Idx" type="number" value="10"></label>
       </div>
       <button id="bScan" disabled>สแกนตาราง (ดูผลใน Log)</button>
+      <div id="hdr" class="mut" style="margin-top:8px">ยังไม่มีข้อมูล</div>
       <div id="raw" class="raw"></div>
+
+      <h3 style="margin:16px 0 6px;font-size:14px">ตัวช่วยหาตำแหน่งรอบเครื่อง/ค่าอื่น</h3>
+      <div class="mut">กด "เริ่มอ่าน" ก่อน แล้วกดปุ่มนี้ ทำตามข้อความ (เดินเบา → บิดคันเร่งค้าง → ปล่อย) ใช้เวลา 14 วินาที</div>
+      <button id="bRec" disabled>อัดข้อมูลหาตำแหน่ง</button>
+      <div id="recMsg" class="mut"></div>
+      <textarea id="recOut" readonly style="height:150px;font-family:monospace;font-size:11px"></textarea>
+      <button id="bRecCp">คัดลอกผล</button>
+
+      <h3 style="margin:16px 0 6px;font-size:14px">ตั้งค่าตำแหน่งแต่ละค่า</h3>
+      <div class="mut">ค่า = (ค่าดิบ × ตัวคูณ) + ค่าบวก  — ขนาด 2 = อ่าน 2 ไบต์ต่อกัน (be = ไบต์แรกเป็นหลักสูง)</div>
+      <div id="map"></div>
+      <button id="bMapReset">คืนค่าเริ่มต้น</button>
     </details>
   </div>
 
@@ -114,17 +144,86 @@
   </div>
 </main>
 
-<div id="gate" hidden>
-  <div class="card">
-    <h3>หมดเวลาทดลองใช้ 15 นาที</h3>
-    <div class="mut">ใส่ชื่อผู้ใช้และรหัสผ่านเพื่อปลดล็อก</div>
-    <input id="gUser" placeholder="ชื่อผู้ใช้" autocomplete="username" autocapitalize="none">
-    <input id="gPass" type="password" placeholder="รหัสผ่าน" autocomplete="current-password">
-    <div id="gMsg" class="mut"></div>
-    <button class="pri" id="gGo">ปลดล็อก</button>
-  </div>
-</div>
+<script>
+/* ================= ระบบทดลองใช้ 15 นาที + ปลดล็อกด้วย username/password ================= */
+const TRIAL_MS = 15 * 60 * 1000;
+// วิธีที่ 1: บัญชีในไฟล์ — "ชื่อผู้ใช้": "sha256 ของรหัสผ่าน (hex 64 ตัว)"
+const LOCAL_USERS = {
+  /* __USERS__ */
+};
+// วิธีที่ 2 (ไม่ใช้ก็ปล่อยว่าง): URL เซิร์ฟเวอร์ที่ตรวจรหัสผ่าน รับ POST {username,password} ตอบ {"ok":true}
+const AUTH_URL = '';
 
+const LS = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+let trialUsed = parseInt(LS.get('trialUsed') || '0') || 0;
+const isUnlocked = () => LS.get('unlocked') === '1';
+const isLocked = () => !isUnlocked() && trialUsed >= TRIAL_MS;
+
+function renderTrial() {
+  const b = document.getElementById('trial');
+  document.getElementById('bOpenLock').style.display = isUnlocked() ? 'none' : '';
+  if (isUnlocked()) { b.textContent = 'ปลดล็อกแล้ว'; b.className = 'ok'; return; }
+  const left = Math.max(0, TRIAL_MS - trialUsed);
+  const m = Math.floor(left / 60000), sec = Math.floor(left % 60000 / 1000);
+  b.textContent = 'ทดลอง ' + m + ':' + String(sec).padStart(2, '0');
+  b.className = '';
+}
+function openLock() {
+  document.getElementById('lockErr').textContent = '';
+  document.getElementById('lockTitle').textContent = 'ปลดล็อกการใช้งาน';
+  document.getElementById('bLockCancel').style.display = 'block';
+  document.getElementById('lock').style.display = 'flex';
+}
+function showLock() {
+  try { liveOn = false; } catch (e) {}   // liveOn ประกาศในสคริปต์ถัดไป
+  document.getElementById('lockTitle').textContent = 'หมดเวลาทดลองใช้';
+  document.getElementById('bLockCancel').style.display = 'none';
+  document.getElementById('lock').style.display = 'flex';
+}
+setInterval(() => {
+  if (isUnlocked()) return;
+  if (!document.hidden) { trialUsed += 1000; LS.set('trialUsed', String(trialUsed)); }
+  renderTrial();
+  if (isLocked()) showLock();
+}, 1000);
+renderTrial();
+if (isLocked()) showLock();
+document.getElementById('bOpenLock').onclick = openLock;
+document.getElementById('trial').onclick = () => { if (!isUnlocked()) openLock(); };
+document.getElementById('bLockCancel').onclick = () => {
+  if (!isLocked()) document.getElementById('lock').style.display = 'none';
+};
+
+async function sha256Hex(t) {
+  if (!crypto.subtle) throw new Error('ต้องเปิดผ่าน https');
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return Array.from(new Uint8Array(h), x => x.toString(16).padStart(2,'0')).join('');
+}
+document.getElementById('bUnlock').onclick = async () => {
+  const u = document.getElementById('lUser').value.trim();
+  const p = document.getElementById('lPass').value;
+  const err = document.getElementById('lockErr');
+  err.textContent = '';
+  try {
+    let ok = false;
+    if (AUTH_URL) {
+      const r = await fetch(AUTH_URL, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({username:u, password:p})});
+      ok = (await r.json()).ok === true;
+    } else {
+      const want = LOCAL_USERS[u];
+      ok = !!want && want === await sha256Hex(u + ':' + p);
+    }
+    if (!ok) { err.textContent = 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'; return; }
+    LS.set('unlocked', '1');
+    document.getElementById('lPass').value = '';
+    document.getElementById('lock').style.display = 'none';
+    renderTrial();
+  } catch (e) { err.textContent = 'ผิดพลาด: ' + e.message; }
+};
+</script>
 <script>
 const $ = id => document.getElementById(id);
 const hex = a => Array.from(a, b => b.toString(16).padStart(2,'0')).join(' ').toUpperCase();
@@ -132,60 +231,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = m => { const l=$('log'); l.textContent += m + '\n'; l.scrollTop = l.scrollHeight; };
 
 let T = null, rxBuf = [], liveOn = false, busy = false;
-
-/* ===== Trial gate =====
-   AUTH_URL    = เซิร์ฟเวอร์ตรวจรหัสผ่าน (แนะนำ) รับ POST JSON {username,password}
-                 ตอบ {"ok":true,"token":"..."} ถ้าถูกต้อง
-   LOCAL_USERS = ใช้ทดสอบเท่านั้น {"ชื่อ":"sha256ของรหัสผ่าน"} (ผู้ใช้เปิดดูโค้ดได้) */
-const TRIAL_SEC = 15 * 60;
-const AUTH_URL = '';
-const LOCAL_USERS = {};
-const GK = 'msxgate1';
-let gate = {used: 0, token: null};
-try { Object.assign(gate, JSON.parse(localStorage.getItem(GK) || '{}')); } catch (e) {}
-const saveGate = () => { try { localStorage.setItem(GK, JSON.stringify(gate)); } catch (e) {} };
-const gateOk = () => !!gate.token || gate.used < TRIAL_SEC;
-
-async function sha256(s) {
-  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
-  return Array.from(new Uint8Array(h), b => b.toString(16).padStart(2,'0')).join('');
-}
-async function tryLogin(u, p) {
-  if (AUTH_URL) {
-    const r = await fetch(AUTH_URL, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({username:u, password:p})});
-    const j = await r.json();
-    return j.ok ? (j.token || 'ok') : null;
-  }
-  const ok = Object.prototype.hasOwnProperty.call(LOCAL_USERS, u) && LOCAL_USERS[u] === await sha256(p);
-  return ok ? 'local' : null;
-}
-function paintGate() {
-  const el = $('trial');
-  if (gate.token) { el.textContent = 'ปลดล็อกแล้ว'; el.className = 'pill full'; return; }
-  const left = Math.max(0, TRIAL_SEC - gate.used);
-  el.textContent = 'ทดลอง ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
-  el.className = 'pill';
-}
-function lockNow() { liveOn = false; $('gate').hidden = false; }
-$('gGo').onclick = async () => {
-  const u = $('gUser').value.trim(), p = $('gPass').value;
-  $('gMsg').textContent = 'กำลังตรวจสอบ...'; $('gMsg').className = 'mut';
-  try {
-    const t = await tryLogin(u, p);
-    if (t) { gate.token = t; saveGate(); $('gate').hidden = true; $('gPass').value = ''; paintGate(); }
-    else { $('gMsg').textContent = 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'; $('gMsg').className = 'r'; }
-  } catch (e) { $('gMsg').textContent = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้'; $('gMsg').className = 'r'; }
-};
-setInterval(() => {
-  if (!gate.token && document.visibilityState === 'visible') {
-    gate.used++;
-    if (gate.used % 5 === 0) saveGate();
-  }
-  paintGate();
-  if (!gateOk()) { saveGate(); lockNow(); }
-}, 1000);
-paintGate();
-if (!gateOk()) lockNow();
 
 async function readN(n, timeout = 400) {
   const t0 = performance.now();
@@ -203,7 +248,7 @@ function ftdiTransport() {
     const r = await dev.controlTransferOut({requestType:'vendor', recipient:'device', request, value, index});
     if (r.status !== 'ok') throw new Error('ctrl fail ' + request);
   };
-  const setBreak = on => ctrl(0x04, 0x0008 | (on ? 0x4000 : 0));
+  const setBreak = on => ctrl(0x04, 0x0008 | (on ? 0x4000 : 0));   // 8N1, bit14 = break
   return {
     name: 'USB',
     async open() {
@@ -212,11 +257,11 @@ function ftdiTransport() {
       await dev.open();
       if (dev.configuration === null) await dev.selectConfiguration(1);
       await dev.claimInterface(0);
-      await ctrl(0x00, 0);
-      await ctrl(0x02, 0);
-      await ctrl(0x03, 0x4120, 0);
+      await ctrl(0x00, 0);            // reset
+      await ctrl(0x02, 0);            // no flow control
+      await ctrl(0x03, 0x4120, 0);    // baud 10400 (3MHz / 288.5)
       await setBreak(false);
-      await ctrl(0x09, 2);
+      await ctrl(0x09, 2);            // latency 2 ms
       await ctrl(0x00, 1); await ctrl(0x00, 2);
       reading = true;
       (async () => {
@@ -224,7 +269,7 @@ function ftdiTransport() {
           try {
             const r = await dev.transferIn(1, 64);
             const d = new Uint8Array(r.data.buffer);
-            if (d.length > 2) rxBuf.push(...d.slice(2));
+            if (d.length > 2) rxBuf.push(...d.slice(2));   // 2 ไบต์แรก = modem status
           } catch (e) { if (reading) { log('USB หลุด: ' + e.message); onLost(); } reading = false; }
         }
       })();
@@ -236,7 +281,7 @@ function ftdiTransport() {
     async transact(f) {
       rxBuf = [];
       await dev.transferOut(2, f);
-      if (!await readN(f.length)) return {err: 'ไม่มี echo'};
+      if (!await readN(f.length)) return {err: 'ไม่มี echo'};   // K-line สะท้อนไบต์ที่ส่ง
       const head = await readN(2);
       if (!head) return {err: 'ECU ไม่ตอบ'};
       const rest = await readN(head[1] - 2);
@@ -344,7 +389,7 @@ function frame(type, data) {
 }
 
 async function send(type, data, tries = 2) {
-  if (!T || !gateOk()) return null;
+  if (!T) return null;
   for (let i = 0; i < tries; i++) {
     const f = frame(type, data);
     log('> ' + hex(f));
@@ -361,19 +406,20 @@ async function send(type, data, tries = 2) {
 async function wakeupInit() {
   await T.wakeup();
   rxBuf = [];
-  const r = await send(0xFE, [0x72], 1);
-  const p = await send(0x72, [0x00, 0xF0]);
+  const r = await send(0xFE, [0x72], 1);          // FE 04 72 8C
+  const p = await send(0x72, [0x00, 0xF0]);        // 72 05 00 F0 99
   return !!(r || p);
 }
 
 /* ===== Actions ===== */
 async function guard(fn) {
-  if (busy || !gateOk()) return; busy = true;
+  if (isLocked()) { showLock(); return; }
+  if (busy) return; busy = true;
   try { await fn(); } catch (e) { log('ERR: ' + e.message); }
   busy = false;
 }
 
-const ACT = ['bRead','bClear','bLive','bScan'];
+const ACT = ['bRead','bClear','bLive','bScan','bRec'];
 function setState(txt, ok) {
   $('st').textContent = txt; $('st').className = ok ? 'ok' : '';
   ACT.forEach(b => $(b).disabled = !ok);
@@ -395,6 +441,7 @@ document.querySelectorAll('[data-tr]').forEach(btn => btn.onclick = () => guard(
 
 $('bDisc').onclick = async () => { liveOn = false; if (T) await T.close(); T = null; setState('ยังไม่เชื่อมต่อ', false); };
 
+// แสดงว่าเบราว์เซอร์นี้รองรับช่องทางไหน
 [['usb','usb'],['spp','serial'],['ble','bluetooth']].forEach(([k, api]) => {
   if (!navigator[api]) { const b = document.querySelector(`[data-tr="${k}"]`); b.disabled = true; b.title = 'เบราว์เซอร์นี้ไม่รองรับ'; }
 });
@@ -422,6 +469,7 @@ $('bClear').onclick = () => guard(async () => {
   $('dtc').textContent = r ? 'ลบแล้ว — กดอ่านซ้ำเพื่อตรวจ' : 'ECU ไม่ตอบรับคำสั่งลบ';
 });
 
+/* --- O2 setting (remembered per browser) --- */
 try {
   const s = JSON.parse(localStorage.getItem('o2cfg') || 'null');
   if (s) { $('o2Tab').value = s.t; $('o2Idx').value = s.i; }
@@ -436,27 +484,69 @@ const set = (id, v) => $(id).textContent = v;
 const cls = (id, txt, c) => { $(id).textContent = txt; $(id).className = c; };
 let prevRaw = [], frames = 0, t0 = performance.now();
 
+const MAP_DEF = {
+  rpm:{n:'รอบเครื่อง',i:0,size:2,end:'be',mul:1,add:0},
+  tps:{n:'TPS',i:3,size:1,end:'be',mul:1,add:0},
+  bat:{n:'แบต V',i:12,size:1,end:'be',mul:0.1,add:0},
+  spd:{n:'km/h',i:13,size:1,end:'be',mul:1,add:0},
+  ect:{n:'ECT °C',i:5,size:1,end:'be',mul:1,add:-40},
+  iat:{n:'IAT °C',i:7,size:1,end:'be',mul:1,add:-40},
+  map:{n:'MAP kPa',i:9,size:1,end:'be',mul:1,add:0},
+};
+let MAP = JSON.parse(JSON.stringify(MAP_DEF));
+try { const m = JSON.parse(localStorage.getItem('mapcfg') || 'null'); if (m) for (const k in MAP) if (m[k]) Object.assign(MAP[k], m[k]); } catch (e) {}
+function saveMap() { try { localStorage.setItem('mapcfg', JSON.stringify(MAP)); } catch (e) {} }
+function val(k, b) {
+  const f = MAP[k]; if (b[f.i] === undefined) return null;
+  let r = b[f.i];
+  if (f.size === 2) { if (b[f.i + 1] === undefined) return null; r = f.end === 'be' ? (b[f.i] << 8 | b[f.i + 1]) : (b[f.i + 1] << 8 | b[f.i]); }
+  return r * f.mul + f.add;
+}
+function renderMap() {
+  $('map').innerHTML = '<table><tr><th></th><th>ไบต์ที่</th><th>ขนาด</th><th>endian</th><th>ตัวคูณ</th><th>บวก</th></tr>' +
+    Object.entries(MAP).map(([k, f]) => `<tr><td>${f.n}</td>
+      <td><input data-k="${k}" data-f="i" type="number" value="${f.i}"></td>
+      <td><select data-k="${k}" data-f="size"><option ${f.size==1?'selected':''}>1</option><option ${f.size==2?'selected':''}>2</option></select></td>
+      <td><select data-k="${k}" data-f="end"><option ${f.end=='be'?'selected':''}>be</option><option ${f.end=='le'?'selected':''}>le</option></select></td>
+      <td><input data-k="${k}" data-f="mul" type="number" step="any" value="${f.mul}"></td>
+      <td><input data-k="${k}" data-f="add" type="number" step="any" value="${f.add}"></td></tr>`).join('') + '</table>';
+  $('map').querySelectorAll('[data-k]').forEach(el => el.onchange = () => {
+    const f = MAP[el.dataset.k], n = el.dataset.f;
+    f[n] = (n === 'end') ? el.value : Number(el.value); saveMap();
+  });
+}
+renderMap();
+$('bMapReset').onclick = () => { MAP = JSON.parse(JSON.stringify(MAP_DEF)); saveMap(); renderMap(); };
+
+let rec = null;
+const fmt = (v, d = 0) => v === null ? '—' : (+v).toFixed(d);
+
 function showLive(d, o2data) {
   const b = d.slice(2);
-  const rpm = b[0] << 8 | b[1];
-  set('vRpm', rpm.toLocaleString());
-  $('rpmBar').style.width = Math.min(rpm / 10000 * 100, 100) + '%';
+  if (rec) rec.push(b.slice());
+  $('hdr').textContent = 'ตอบกลับ: ' + hex(d.slice(0, 2)) + ' | ข้อมูล ' + b.length + ' ไบต์' +
+    (d[0] !== 0x71 ? '  ⚠ ไม่ใช่รูปแบบ 71 xx ที่คาดไว้ (ECU อาจไม่รองรับตารางนี้)' : '');
 
-  const tps = b[3];
-  set('vTps', tps + ' %');
-  $('tpsBar').style.width = Math.min(tps, 100) + '%';
+  const rpm = val('rpm', b);
+  set('vRpm', rpm === null ? '—' : Math.round(rpm).toLocaleString());
+  $('rpmBar').style.width = Math.min((rpm || 0) / 10000 * 100, 100) + '%';
 
-  const bat = b[12] / 10;
-  set('vBat', bat.toFixed(1) + ' V');
-  if (bat < 12.0) cls('sBat', 'ต่ำ / ควรชาร์จ', 'r');
+  const tps = val('tps', b);
+  set('vTps', fmt(tps) + ' %');
+  $('tpsBar').style.width = Math.max(0, Math.min(tps || 0, 100)) + '%';
+
+  const bat = val('bat', b);
+  set('vBat', fmt(bat, 1) + ' V');
+  if (bat === null) cls('sBat', '', '');
+  else if (bat < 12.0) cls('sBat', 'ต่ำ / ควรชาร์จ', 'r');
   else if (bat < 12.5) cls('sBat', 'ปานกลาง', 'y');
   else if (bat <= 14.8) cls('sBat', rpm > 1500 ? 'ชาร์จปกติ' : 'ปกติ', 'g');
   else cls('sBat', 'สูงเกิน / เช็กเรกูเลเตอร์', 'r');
 
-  set('vSpd', b[13] + ' km/h');
-  set('vEct', (b[5] - 40) + ' °C');
-  set('vIat', (b[7] - 40) + ' °C');
-  set('vMap', b[9] + ' kPa');
+  set('vSpd', fmt(val('spd', b)) + ' km/h');
+  set('vEct', fmt(val('ect', b)) + ' °C');
+  set('vIat', fmt(val('iat', b)) + ' °C');
+  set('vMap', fmt(val('map', b)) + ' kPa');
 
   const {i} = o2cfg();
   const src = o2data || b;
@@ -476,6 +566,42 @@ function showLive(d, o2data) {
   const dt = (performance.now() - t0) / 1000;
   if (dt > 2) { set('vHz', (frames / dt).toFixed(1) + ' Hz'); frames = 0; t0 = performance.now(); }
 }
+
+/* ---- ตัวช่วยหาตำแหน่ง: อัด 3 ช่วง แล้วสรุปว่าไบต์ไหนเปลี่ยนตามการเร่ง ---- */
+const med = a => { const x = [...a].sort((p, q) => p - q); return x[x.length >> 1]; };
+$('bRec').onclick = async () => {
+  if (!liveOn) { alert('กด "เริ่มอ่าน" ก่อน'); return; }
+  const ph = [['ปล่อยเดินเบา อย่าแตะคันเร่ง', 5], ['บิดคันเร่งค้างไว้ที่ประมาณครึ่งหนึ่ง (รอบสูง)', 5], ['ปล่อยกลับเดินเบา', 4]];
+  const res = [];
+  $('bRec').disabled = true;
+  for (const [msg, sec] of ph) {
+    rec = [];
+    for (let s = sec; s > 0; s--) { $('recMsg').textContent = msg + ' — ' + s + ' วิ'; await sleep(1000); }
+    res.push(rec); rec = null;
+  }
+  $('bRec').disabled = false; $('recMsg').textContent = 'เสร็จแล้ว กด "คัดลอกผล" ส่งให้ผู้ช่วยดูได้';
+  const n = Math.min(...res.map(r => r.length ? r[0].length : 0));
+  let o = 'เฟรมต่อช่วง: ' + res.map(r => r.length).join(', ') + '\n';
+  if (!n) { o += 'ไม่ได้รับข้อมูลเลย\n'; $('recOut').value = o; return; }
+  const m = res.map(r => Array.from({length: n}, (_, k) => med(r.map(f => f[k]))));
+  const rg = res.map(r => Array.from({length: n}, (_, k) => { const v = r.map(f => f[k]); return Math.min(...v) + '-' + Math.max(...v); }));
+  ['เดินเบา', 'เร่ง', 'เดินเบาหลังปล่อย'].forEach((nm, j) => { o += nm + ' (กลาง): ' + hex(m[j]) + '\n'; });
+  o += '\nไบต์ที่เปลี่ยนตามการเร่ง (เดินเบา→เร่ง):\n';
+  for (let k = 0; k < n; k++) {
+    const a = m[0][k], b = m[1][k], c = m[2][k];
+    if (Math.abs(b - a) >= 3) o += `  ไบต์ ${k}: ${a} → ${b} → ${c}   (ช่วงเดินเบา ${rg[0][k]}, ช่วงเร่ง ${rg[1][k]})\n`;
+  }
+  o += '\nคู่ 2 ไบต์ที่ดูเป็นรอบเครื่อง (ขึ้นเกือบ 2 เท่าขึ้นไป):\n';
+  for (let k = 0; k < n - 1; k++) for (const e of ['be', 'le']) {
+    const w = r => e === 'be' ? (r[k] << 8 | r[k + 1]) : (r[k + 1] << 8 | r[k]);
+    const a = w(m[0]), b = w(m[1]);
+    if (a > 0 && b > a * 1.8) o += `  ไบต์ ${k},${k + 1} ${e}: ${a} → ${b}\n`;
+  }
+  o += '\nข้อมูลดิบ 3 เฟรมแรกของแต่ละช่วง:\n';
+  res.forEach((r, j) => r.slice(0, 3).forEach(f => o += '  [' + j + '] ' + hex(f) + '\n'));
+  $('recOut').value = o;
+};
+$('bRecCp').onclick = () => { $('recOut').select(); navigator.clipboard && navigator.clipboard.writeText($('recOut').value); };
 
 $('bLive').onclick = async () => {
   liveOn = true; $('bLive').disabled = true; $('bStop').disabled = false;
