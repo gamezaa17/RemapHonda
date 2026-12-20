@@ -126,7 +126,7 @@
       <div id="raw" class="raw"></div>
 
       <h3 style="margin:16px 0 6px;font-size:14px">ตัวช่วยหาตำแหน่งรอบเครื่อง/ค่าอื่น</h3>
-      <div class="mut">กด "เริ่มอ่าน" ก่อน แล้วกดปุ่มนี้ ทำตามข้อความ (เดินเบา → บิดคันเร่งค้าง → ปล่อย) ใช้เวลา 14 วินาที</div>
+      <div class="mut">ติดเครื่องให้อุ่น ตั้งรถบนขาตั้ง แล้วกดปุ่มนี้ ทำตามข้อความ (เดินเบา → บิดคันเร่งค้างที่รอบกลางๆ → ปล่อย) ใช้เวลา 17 วินาที แอปจะอ่านตาราง 17, 20, 70, D0 พร้อมกัน</div>
       <button id="bRec" disabled>อัดข้อมูลหาตำแหน่ง</button>
       <div id="recMsg" class="mut"></div>
       <textarea id="recOut" readonly style="height:150px;font-family:monospace;font-size:11px"></textarea>
@@ -230,7 +230,13 @@ document.getElementById('bUnlock').onclick = async () => {
 const $ = id => document.getElementById(id);
 const hex = a => Array.from(a, b => b.toString(16).padStart(2,'0')).join(' ').toUpperCase();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const log = m => { const l=$('log'); l.textContent += m + '\n'; l.scrollTop = l.scrollHeight; };
+let muteLog = false;
+const log = m => {
+  if (muteLog) return;
+  const l = $('log'); l.textContent += m + '\n';
+  if (l.textContent.length > 20000) l.textContent = l.textContent.slice(-12000);
+  l.scrollTop = l.scrollHeight;
+};
 
 let T = null, rxBuf = [], liveOn = false, busy = false;
 
@@ -586,36 +592,52 @@ function showLive(d, o2data) {
 
 /* ---- ตัวช่วยหาตำแหน่ง: อัด 3 ช่วง แล้วสรุปว่าไบต์ไหนเปลี่ยนตามการเร่ง ---- */
 const med = a => { const x = [...a].sort((p, q) => p - q); return x[x.length >> 1]; };
+const REC_TABLES = [0x17, 0x20, 0x70, 0xD0];
 $('bRec').onclick = async () => {
-  if (!liveOn) { alert('กด "เริ่มอ่าน" ก่อน'); return; }
-  const ph = [['ปล่อยเดินเบา อย่าแตะคันเร่ง', 5], ['บิดคันเร่งค้างไว้ที่ประมาณครึ่งหนึ่ง (รอบสูง)', 5], ['ปล่อยกลับเดินเบา', 4]];
+  if (busy) return;
+  if (isLocked()) { showLock(); return; }
+  liveOn = false; $('bLive').disabled = false; $('bStop').disabled = true;
+  busy = true; muteLog = true; $('bRec').disabled = true;
+  const ph = [['เดินเบา อย่าแตะคันเร่ง', 6], ['บิดคันเร่งค้างไว้ที่รอบกลางๆ (ประมาณ 4,000–5,000) ให้นิ่ง', 6], ['ปล่อยกลับเดินเบา', 5]];
   const res = [];
-  $('bRec').disabled = true;
-  for (const [msg, sec] of ph) {
-    rec = [];
-    for (let s = sec; s > 0; s--) { $('recMsg').textContent = msg + ' — ' + s + ' วิ'; await sleep(1000); }
-    res.push(rec); rec = null;
+  try {
+    for (const [msg, sec] of ph) {
+      const st = {}; REC_TABLES.forEach(t => st[t] = []);
+      const end = performance.now() + sec * 1000;
+      while (performance.now() < end) {
+        $('recMsg').textContent = msg + ' — ' + Math.ceil((end - performance.now()) / 1000) + ' วิ';
+        for (const t of REC_TABLES) { const d = await send(0x72, [0x71, t], 1); if (d) st[t].push(d.slice(2)); }
+      }
+      res.push(st);
+    }
+  } catch (e) { $('recOut').value = 'ERR: ' + e.message; }
+  muteLog = false; busy = false; $('bRec').disabled = false;
+  $('recMsg').textContent = 'เสร็จแล้ว กด "คัดลอกผล" ส่งให้ผู้ช่วยดู';
+  if (!res.length) return;
+
+  let o = 'ผลอัด (เฟรมต่อช่วง เดินเบา/เร่ง/ปล่อย)\n';
+  for (const t of REC_TABLES) {
+    const T = t.toString(16).toUpperCase();
+    const fr = res.map(r => r[t]);
+    o += `\n=== ตาราง ${T}: ` + fr.map(f => f.length).join('/') + ' เฟรม ===\n';
+    const n = Math.min(...fr.map(f => f.length ? f[0].length : 0));
+    if (!n) { o += '  ไม่มีข้อมูล\n'; continue; }
+    const m = fr.map(f => Array.from({length: n}, (_, k) => med(f.map(x => x[k]))));
+    const lo = fr.map(f => Array.from({length: n}, (_, k) => Math.min(...f.map(x => x[k]))));
+    const hi = fr.map(f => Array.from({length: n}, (_, k) => Math.max(...f.map(x => x[k]))));
+    ['เดินเบา', 'เร่ง   ', 'ปล่อย  '].forEach((nm, j) => o += `  ${nm}: ${hex(m[j])}\n`);
+    for (let k = 0; k < n; k++) {
+      const moved = Math.abs(m[1][k] - m[0][k]) >= 3;
+      const jitter = Math.max(hi[0][k] - lo[0][k], hi[1][k] - lo[1][k]) >= 3;
+      if (moved || jitter)
+        o += `  ไบต์ ${k}: เดินเบา ${m[0][k]} [${lo[0][k]}-${hi[0][k]}] → เร่ง ${m[1][k]} [${lo[1][k]}-${hi[1][k]}] → ปล่อย ${m[2][k]}${moved ? '  ◀ เปลี่ยนตามคันเร่ง' : ''}\n`;
+    }
+    for (let k = 0; k < n - 1; k++) for (const e of ['be', 'le']) {
+      const w = r => e === 'be' ? (r[k] << 8 | r[k + 1]) : (r[k + 1] << 8 | r[k]);
+      const a = w(m[0].slice()), b2 = w(m[1].slice());
+      if (a > 0 && b2 > a * 1.8) o += `  ★ คู่ไบต์ ${k},${k + 1} ${e}: ${a} → ${b2} (ขึ้นเกือบ 2 เท่า น่าจะเป็นรอบเครื่อง)\n`;
+    }
   }
-  $('bRec').disabled = false; $('recMsg').textContent = 'เสร็จแล้ว กด "คัดลอกผล" ส่งให้ผู้ช่วยดูได้';
-  const n = Math.min(...res.map(r => r.length ? r[0].length : 0));
-  let o = 'เฟรมต่อช่วง: ' + res.map(r => r.length).join(', ') + '\n';
-  if (!n) { o += 'ECU ตอบกลับมา แต่ไม่มีไบต์ข้อมูลตาราง\nคำตอบล่าสุด (หลังตัด 2 ไบต์หัวเฟรม): ' + (lastD.length ? hex(lastD) : '(ว่าง)') + '\nแปลว่าตาราง 0x11 น่าจะไม่ใช่ตารางข้อมูลสดของกล่องนี้ ให้กด "สแกนตาราง" แล้วคัดลอก Log ส่งมา\n'; $('recOut').value = o + '\nLog ล่าสุด:\n' + $('log').textContent.split('\n').slice(-30).join('\n'); return; }
-  const m = res.map(r => Array.from({length: n}, (_, k) => med(r.map(f => f[k]))));
-  const rg = res.map(r => Array.from({length: n}, (_, k) => { const v = r.map(f => f[k]); return Math.min(...v) + '-' + Math.max(...v); }));
-  ['เดินเบา', 'เร่ง', 'เดินเบาหลังปล่อย'].forEach((nm, j) => { o += nm + ' (กลาง): ' + hex(m[j]) + '\n'; });
-  o += '\nไบต์ที่เปลี่ยนตามการเร่ง (เดินเบา→เร่ง):\n';
-  for (let k = 0; k < n; k++) {
-    const a = m[0][k], b = m[1][k], c = m[2][k];
-    if (Math.abs(b - a) >= 3) o += `  ไบต์ ${k}: ${a} → ${b} → ${c}   (ช่วงเดินเบา ${rg[0][k]}, ช่วงเร่ง ${rg[1][k]})\n`;
-  }
-  o += '\nคู่ 2 ไบต์ที่ดูเป็นรอบเครื่อง (ขึ้นเกือบ 2 เท่าขึ้นไป):\n';
-  for (let k = 0; k < n - 1; k++) for (const e of ['be', 'le']) {
-    const w = r => e === 'be' ? (r[k] << 8 | r[k + 1]) : (r[k + 1] << 8 | r[k]);
-    const a = w(m[0]), b = w(m[1]);
-    if (a > 0 && b > a * 1.8) o += `  ไบต์ ${k},${k + 1} ${e}: ${a} → ${b}\n`;
-  }
-  o += '\nข้อมูลดิบ 3 เฟรมแรกของแต่ละช่วง:\n';
-  res.forEach((r, j) => r.slice(0, 3).forEach(f => o += '  [' + j + '] ' + hex(f) + '\n'));
   $('recOut').value = o;
 };
 $('bLogCp').onclick = () => navigator.clipboard && navigator.clipboard.writeText($('log').textContent);
