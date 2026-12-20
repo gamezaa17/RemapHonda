@@ -106,7 +106,7 @@
     <div class="grid">
       <div class="kv"><small>แบตเตอรี่</small><b id="vBat">—</b><em id="sBat"></em></div>
       <div class="kv"><small>คันเร่ง TPS</small><b id="vTps">—</b><div class="bar sm"><i id="tpsBar"></i></div></div>
-      <div class="kv"><small>ความเร็ว</small><b id="vSpd">—</b></div>
+      <div class="kv"><small>ความเร็ว (GPS มือถือ)</small><b id="vSpd">—</b></div>
       <div class="kv"><small>O2 Sensor</small><b id="vO2">—</b><em id="sO2"></em></div>
       <div class="kv"><small>อุณหภูมิ A (ดิบ, ต่ำ=ร้อน)</small><b id="vEct">—</b></div>
       <div class="kv"><small>อุณหภูมิ B (ดิบ)</small><b id="vIat">—</b></div>
@@ -551,6 +551,18 @@ $('bMapReset').onclick = () => { MAP = JSON.parse(JSON.stringify(MAP_DEF)); save
 let rec = null;
 const fmt = (v, d = 0) => v === null ? '—' : (+v).toFixed(d);
 
+/* ความเร็ว: ECU ของ K26 ไม่ส่งค่า km/h ในตารางที่อ่านได้ จึงใช้ GPS ของมือถือแทน */
+let gpsId = null, gpsSpeed = null;
+function startGps() {
+  if (!navigator.geolocation || gpsId !== null) return;
+  gpsId = navigator.geolocation.watchPosition(
+    p => { gpsSpeed = p.coords.speed == null ? null : p.coords.speed * 3.6; },
+    e => { log('GPS: ' + e.message); },
+    {enableHighAccuracy: true, maximumAge: 1000});
+}
+function stopGps() {
+  if (gpsId !== null) { navigator.geolocation.clearWatch(gpsId); gpsId = null; gpsSpeed = null; }
+}
 let lastD = [];
 function showLive(d, o2data, ex) {
   EX = ex || [];
@@ -576,7 +588,8 @@ function showLive(d, o2data, ex) {
   else if (bat <= 14.8) cls('sBat', rpm > 1500 ? 'ชาร์จปกติ' : 'ปกติ', 'g');
   else cls('sBat', 'สูงเกิน / เช็กเรกูเลเตอร์', 'r');
 
-  set('vSpd', fmt(val('spd', b)) + ' km/h');
+  const sp = val('spd', b);
+  set('vSpd', sp !== null ? fmt(sp) + ' km/h' : (gpsSpeed !== null ? fmt(gpsSpeed) + ' km/h' : (gpsId !== null ? 'รอ GPS…' : '—')));
   set('vEct', fmt(val('ect', b)));
   set('vIat', fmt(val('iat', b)));
   set('vMap', fmt(val('map', b)) + ' kPa');
@@ -660,6 +673,7 @@ $('bLogCp').onclick = () => navigator.clipboard && navigator.clipboard.writeText
 $('bRecCp').onclick = () => { $('recOut').select(); navigator.clipboard && navigator.clipboard.writeText($('recOut').value); };
 
 $('bLive').onclick = async () => {
+  startGps();
   liveOn = true; $('bLive').disabled = true; $('bStop').disabled = false;
   while (liveOn) {
     await guard(async () => {
@@ -697,7 +711,7 @@ $('bScan').onclick = () => guard(async () => {
     log(`ตาราง ${t.toString(16).toUpperCase()}: ` + (d ? hex(d.slice(2)) : 'ไม่ตอบ'));
   }
 });
-$('bStop').onclick = () => { liveOn = false; $('bLive').disabled = false; $('bStop').disabled = true; };
+$('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = false; $('bStop').disabled = true; };
 </script>
 </body>
 </html>
