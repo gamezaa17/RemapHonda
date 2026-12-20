@@ -118,8 +118,8 @@
       <summary class="mut">ตั้งค่าตำแหน่ง O2 / ดูค่าดิบ</summary>
       <div class="mut" style="margin:8px 0">ยังไม่รู้แน่ว่า K26 เก็บค่า O2 ไว้ที่ไบต์ไหน ให้บิดเร่งแล้วปล่อยตอนเครื่องร้อน ไบต์ที่แกว่งราว 0.1–0.9V คือ O2 จากนั้นใส่ตำแหน่งที่นี่ หรือกด "สแกนตาราง" เพื่อหาในตารางอื่น</div>
       <div class="row">
-        <label class="mut">ตาราง (hex)<input id="o2Tab" value="11"></label>
-        <label class="mut">ไบต์ที่<input id="o2Idx" type="number" value="10"></label>
+        <label class="mut">ตาราง (hex)<input id="o2Tab" value="20"></label>
+        <label class="mut">ไบต์ที่<input id="o2Idx" type="number" value="0"></label>
       </div>
       <button id="bScan" disabled>สแกนตาราง (ดูผลใน Log)</button>
       <div id="hdr" class="mut" style="margin-top:8px">ยังไม่มีข้อมูล</div>
@@ -127,6 +127,11 @@
 
       <h3 style="margin:16px 0 6px;font-size:14px">ตัวช่วยหาตำแหน่งรอบเครื่อง/ค่าอื่น</h3>
       <div class="mut">ติดเครื่องให้อุ่น ตั้งรถบนขาตั้ง แล้วกดปุ่มนี้ ทำตามข้อความ (เดินเบา → บิดคันเร่งค้างที่รอบกลางๆ → ปล่อย) ใช้เวลา 17 วินาที แอปจะอ่านตาราง 17, 20, 70, D0 พร้อมกัน</div>
+      <select id="recMode" style="margin-top:8px">
+        <option value="rev">1) ติดเครื่อง: เดินเบา → เร่ง → ปล่อย (หารอบ/แบต)</option>
+        <option value="tps">2) ดับเครื่อง เปิดกุญแจ: บิดคันเร่งช้าๆ สุด (หา TPS)</option>
+        <option value="spd">3) ดับเครื่อง เปิดกุญแจ: ยกล้อหลังแล้วหมุนด้วยมือ (หา km/h)</option>
+      </select>
       <button id="bRec" disabled>อัดข้อมูลหาตำแหน่ง</button>
       <div id="recMsg" class="mut"></div>
       <textarea id="recOut" readonly style="height:150px;font-family:monospace;font-size:11px"></textarea>
@@ -152,7 +157,6 @@ const TRIAL_MS = 15 * 60 * 1000;
 // วิธีที่ 1: บัญชีในไฟล์ — "ชื่อผู้ใช้": "sha256 ของรหัสผ่าน (hex 64 ตัว)"
 const LOCAL_USERS = {
   /* __USERS__ */
-  "admin": "5c7af471508d3e0a1050e56a0e36f0808647846ac5b869144aadccd592ea05d8",
 };
 // วิธีที่ 2 (ไม่ใช้ก็ปล่อยว่าง): URL เซิร์ฟเวอร์ที่ตรวจรหัสผ่าน รับ POST {username,password} ตอบ {"ok":true}
 const AUTH_URL = '';
@@ -493,12 +497,12 @@ $('bClear').onclick = () => guard(async () => {
 
 /* --- O2 setting (remembered per browser) --- */
 try {
-  const s = JSON.parse(localStorage.getItem('o2cfg') || 'null');
+  const s = JSON.parse(localStorage.getItem('o2cfg2') || 'null');
   if (s) { $('o2Tab').value = s.t; $('o2Idx').value = s.i; }
 } catch (e) {}
 function o2cfg() {
-  const t = parseInt($('o2Tab').value, 16) || 0x11, i = parseInt($('o2Idx').value) || 0;
-  try { localStorage.setItem('o2cfg', JSON.stringify({t: t.toString(16), i})); } catch (e) {}
+  const t = parseInt($('o2Tab').value, 16) || 0x20, i = parseInt($('o2Idx').value) || 0;
+  try { localStorage.setItem('o2cfg2', JSON.stringify({t: t.toString(16), i})); } catch (e) {}
   return {t, i};
 }
 
@@ -506,18 +510,19 @@ const set = (id, v) => $(id).textContent = v;
 const cls = (id, txt, c) => { $(id).textContent = txt; $(id).className = c; };
 let prevRaw = [], frames = 0, t0 = performance.now();
 
-const MAP_DEF = {
+const LIVE_T = 0x17;   // ตารางข้อมูลสดของกล่อง K26
+const MAP_DEF = {   // ตารางข้อมูลสด = 0x17 (ยืนยันจากการทดสอบกับ K26: รอบ, แบต / ยังไม่ยืนยัน: TPS) — i:99 = ยังไม่รู้ตำแหน่ง
   rpm:{n:'รอบเครื่อง',i:0,size:2,end:'be',mul:1,add:0},
-  tps:{n:'TPS',i:3,size:1,end:'be',mul:1,add:0},
-  bat:{n:'แบต V',i:12,size:1,end:'be',mul:0.1,add:0},
-  spd:{n:'km/h',i:13,size:1,end:'be',mul:1,add:0},
-  ect:{n:'ECT °C',i:5,size:1,end:'be',mul:1,add:-40},
-  iat:{n:'IAT °C',i:7,size:1,end:'be',mul:1,add:-40},
-  map:{n:'MAP kPa',i:9,size:1,end:'be',mul:1,add:0},
+  tps:{n:'TPS (หน่วยดิบ)',i:3,size:1,end:'be',mul:1,add:0},
+  bat:{n:'แบต V',i:10,size:1,end:'be',mul:0.1,add:0},
+  spd:{n:'km/h',i:99,size:1,end:'be',mul:1,add:0},
+  ect:{n:'ECT °C',i:99,size:1,end:'be',mul:1,add:0},
+  iat:{n:'IAT °C',i:99,size:1,end:'be',mul:1,add:0},
+  map:{n:'MAP kPa',i:99,size:1,end:'be',mul:1,add:0},
 };
 let MAP = JSON.parse(JSON.stringify(MAP_DEF));
-try { const m = JSON.parse(localStorage.getItem('mapcfg') || 'null'); if (m) for (const k in MAP) if (m[k]) Object.assign(MAP[k], m[k]); } catch (e) {}
-function saveMap() { try { localStorage.setItem('mapcfg', JSON.stringify(MAP)); } catch (e) {} }
+try { const m = JSON.parse(localStorage.getItem('mapcfg2') || 'null'); if (m) for (const k in MAP) if (m[k]) Object.assign(MAP[k], m[k]); } catch (e) {}
+function saveMap() { try { localStorage.setItem('mapcfg2', JSON.stringify(MAP)); } catch (e) {} }
 function val(k, b) {
   const f = MAP[k]; if (b[f.i] === undefined) return null;
   let r = b[f.i];
@@ -599,7 +604,12 @@ $('bRec').onclick = async () => {
   if (isLocked()) { showLock(); return; }
   liveOn = false; $('bLive').disabled = false; $('bStop').disabled = true;
   busy = true; muteLog = true; $('bRec').disabled = true;
-  const ph = [['เดินเบา อย่าแตะคันเร่ง', 6], ['บิดคันเร่งค้างไว้ที่รอบกลางๆ (ประมาณ 4,000–5,000) ให้นิ่ง', 6], ['ปล่อยกลับเดินเบา', 5]];
+  const PH = {
+    rev: [['เดินเบา อย่าแตะคันเร่ง', 6], ['บิดคันเร่งค้างไว้ที่รอบกลางๆ (ประมาณ 4,000–5,000) ให้นิ่ง', 6], ['ปล่อยกลับเดินเบา', 5]],
+    tps: [['ปล่อยคันเร่งนิ่งๆ', 5], ['ค่อยๆ บิดคันเร่งจนสุด แล้วค้างไว้', 7], ['ปล่อยกลับสุด', 5]],
+    spd: [['ล้อหลังหยุดนิ่ง', 5], ['หมุนล้อหลังด้วยมือให้เร็วและสม่ำเสมอ (ล้อลอย)', 7], ['หยุดล้อ', 5]]
+  };
+  const ph = PH[$('recMode').value];
   const res = [];
   try {
     for (const [msg, sec] of ph) {
@@ -616,7 +626,7 @@ $('bRec').onclick = async () => {
   $('recMsg').textContent = 'เสร็จแล้ว กด "คัดลอกผล" ส่งให้ผู้ช่วยดู';
   if (!res.length) return;
 
-  let o = 'ผลอัด (เฟรมต่อช่วง เดินเบา/เร่ง/ปล่อย)\n';
+  let o = 'โหมด: ' + $('recMode').value + '  (ช่วง1/2/3 ตามลำดับข้อความที่ขึ้น)\n';
   for (const t of REC_TABLES) {
     const T = t.toString(16).toUpperCase();
     const fr = res.map(r => r[t]);
@@ -626,17 +636,17 @@ $('bRec').onclick = async () => {
     const m = fr.map(f => Array.from({length: n}, (_, k) => med(f.map(x => x[k]))));
     const lo = fr.map(f => Array.from({length: n}, (_, k) => Math.min(...f.map(x => x[k]))));
     const hi = fr.map(f => Array.from({length: n}, (_, k) => Math.max(...f.map(x => x[k]))));
-    ['เดินเบา', 'เร่ง   ', 'ปล่อย  '].forEach((nm, j) => o += `  ${nm}: ${hex(m[j])}\n`);
+    ['ช่วง1', 'ช่วง2', 'ช่วง3'].forEach((nm, j) => o += `  ${nm}: ${hex(m[j])}\n`);
     for (let k = 0; k < n; k++) {
       const moved = Math.abs(m[1][k] - m[0][k]) >= 3;
       const jitter = Math.max(hi[0][k] - lo[0][k], hi[1][k] - lo[1][k]) >= 3;
       if (moved || jitter)
-        o += `  ไบต์ ${k}: เดินเบา ${m[0][k]} [${lo[0][k]}-${hi[0][k]}] → เร่ง ${m[1][k]} [${lo[1][k]}-${hi[1][k]}] → ปล่อย ${m[2][k]}${moved ? '  ◀ เปลี่ยนตามคันเร่ง' : ''}\n`;
+        o += `  ไบต์ ${k}: ช่วง1 ${m[0][k]} [${lo[0][k]}-${hi[0][k]}] → ช่วง2 ${m[1][k]} [${lo[1][k]}-${hi[1][k]}] → ช่วง3 ${m[2][k]}${moved ? '  ◀ เปลี่ยนตามคันเร่ง' : ''}\n`;
     }
     for (let k = 0; k < n - 1; k++) for (const e of ['be', 'le']) {
       const w = r => e === 'be' ? (r[k] << 8 | r[k + 1]) : (r[k + 1] << 8 | r[k]);
       const a = w(m[0].slice()), b2 = w(m[1].slice());
-      if (a > 0 && b2 > a * 1.8) o += `  ★ คู่ไบต์ ${k},${k + 1} ${e}: ${a} → ${b2} (ขึ้นเกือบ 2 เท่า น่าจะเป็นรอบเครื่อง)\n`;
+      if (a > 0 && b2 > a * 1.8) o += `  ★ คู่ไบต์ ${k},${k + 1} ${e}: ${a} → ${b2} (ขึ้นเกือบ 2 เท่า)\n`;
     }
   }
   $('recOut').value = o;
@@ -648,11 +658,11 @@ $('bLive').onclick = async () => {
   liveOn = true; $('bLive').disabled = true; $('bStop').disabled = false;
   while (liveOn) {
     await guard(async () => {
-      const d = await send(0x72, [0x71, 0x11], 1);
+      const d = await send(0x72, [0x71, LIVE_T], 1);
       if (!d) return;
       const {t} = o2cfg();
       let o2 = null;
-      if (t !== 0x11) { const x = await send(0x72, [0x71, t], 1); if (x) o2 = x.slice(2); }
+      if (t !== LIVE_T) { const x = await send(0x72, [0x71, t], 1); if (x) o2 = x.slice(2); }
       showLive(d, o2);
     });
     await sleep(60);
