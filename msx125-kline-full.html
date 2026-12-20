@@ -65,6 +65,29 @@
   <button class="pri" id="bUnlock">ปลดล็อก</button>
   <button id="bLockCancel">ปิด (ทดลองต่อ)</button>
 </div></div>
+<div id="tbl" style="display:none;position:fixed;inset:0;background:#f5f5f7;z-index:90;overflow:auto;padding:12px">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+    <h3 id="tblTitle" style="margin:0">ตาราง</h3>
+    <button id="tblClose" style="width:auto;padding:6px 16px;margin:0">ปิด</button>
+  </div>
+  <div class="card" style="margin-top:10px">
+    <div class="mut">เลือกไฟล์จากเครื่อง: <b>XDF</b> (นิยามตาราง จาก TunerPro) และ <b>BIN</b> (ไฟล์ที่ดูดจากกล่อง) แอปจำไฟล์ไว้ในเครื่องให้ ไม่ส่งออกไปไหน</div>
+    <label class="mut">ไฟล์ XDF<input type="file" id="fXdf"></label>
+    <label class="mut">ไฟล์ BIN<input type="file" id="fBin"></label>
+    <div id="tblFiles" class="mut" style="margin-top:6px"></div>
+    <button id="tblClear">ล้างไฟล์ที่จำไว้</button>
+  </div>
+  <div class="card">
+    <select id="tblSel" style="font:inherit;width:100%;padding:10px;border-radius:10px"></select>
+    <div class="row" style="margin-top:8px">
+      <label class="mut">ชดเชยที่อยู่ (hex หรือ auto)<input id="tblOff" value="auto"></label>
+      <label class="mut" style="display:flex;align-items:end;gap:6px"><input type="checkbox" id="tblTr" style="width:auto;margin:0 0 10px"> สลับแถว/คอลัมน์</label>
+    </div>
+    <div id="tblMsg" class="mut" style="margin:6px 0"></div>
+    <div id="tblView" style="overflow:auto"></div>
+    <div id="tblLiveInfo" class="mut" style="margin-top:8px"></div>
+  </div>
+</div>
 <main>
   <div class="card">
     <h3>การเชื่อมต่อ ECU (38770-K26-901)</h3>
@@ -106,12 +129,17 @@
     <div class="grid">
       <div class="kv"><small>แบตเตอรี่</small><b id="vBat">—</b><em id="sBat"></em></div>
       <div class="kv"><small>คันเร่ง TPS</small><b id="vTps">—</b><div class="bar sm"><i id="tpsBar"></i></div></div>
-      <div class="kv"><small>ความเร็ว (GPS มือถือ)</small><b id="vSpd">—</b></div>
+      <div class="kv"><small>ความเร็ว (GPS)</small><b id="vSpd">—</b></div>
       <div class="kv"><small>O2 Sensor</small><b id="vO2">—</b><em id="sO2"></em></div>
       <div class="kv"><small>อุณหภูมิ A (ดิบ, ต่ำ=ร้อน)</small><b id="vEct">—</b></div>
       <div class="kv"><small>อุณหภูมิ B (ดิบ)</small><b id="vIat">—</b></div>
       <div class="kv"><small>MAP (ประมาณ)</small><b id="vMap">—</b></div>
       <div class="kv"><small>รอบต่อวินาที</small><b id="vHz">—</b></div>
+    </div>
+
+    <div class="row" style="margin-top:12px">
+      <button id="bFuelTbl">ตารางน้ำมัน</button>
+      <button id="bIgnTbl">ตารางไฟ</button>
     </div>
 
     <details open style="margin-top:12px">
@@ -552,9 +580,9 @@ let rec = null;
 const fmt = (v, d = 0) => v === null ? '—' : (+v).toFixed(d);
 
 /* ความเร็ว: ECU ของ K26 ไม่ส่งค่า km/h ในตารางที่อ่านได้ จึงใช้ GPS ของมือถือแทน */
-let gpsId = null, gpsSpeed = null;
+let gpsId = null, gpsSpeed = null, boardGps = null;   // boardGps = {fix, kmh, sats} จาก GPS ที่ต่อกับบอร์ด
 function startGps() {
-  if (!navigator.geolocation || gpsId !== null) return;
+  if (!navigator.geolocation || gpsId !== null || (T && T.cmd)) return;   // ต่อผ่านบอร์ดใช้ GPS บอร์ดแทน
   gpsId = navigator.geolocation.watchPosition(
     p => { gpsSpeed = p.coords.speed == null ? null : p.coords.speed * 3.6; },
     e => { log('GPS: ' + e.message); },
@@ -589,7 +617,8 @@ function showLive(d, o2data, ex) {
   else cls('sBat', 'สูงเกิน / เช็กเรกูเลเตอร์', 'r');
 
   const sp = val('spd', b);
-  set('vSpd', sp !== null ? fmt(sp) + ' km/h' : (gpsSpeed !== null ? fmt(gpsSpeed) + ' km/h' : (gpsId !== null ? 'รอ GPS…' : '—')));
+  if (sp === null && boardGps && boardGps.fix) { set('vSpd', fmt(boardGps.kmh) + ' km/h'); }
+  else set('vSpd', sp !== null ? fmt(sp) + ' km/h' : (gpsSpeed !== null ? fmt(gpsSpeed) + ' km/h' : ((gpsId !== null || boardGps) ? 'รอ GPS…' : '—')));
   set('vEct', fmt(val('ect', b)));
   set('vIat', fmt(val('iat', b)));
   set('vMap', fmt(val('map', b)) + ' kPa');
@@ -608,6 +637,7 @@ function showLive(d, o2data, ex) {
     `<span class="${prevRaw.length && prevRaw[k] !== x ? 'chg' : ''}"><small>${k}</small>${x.toString(16).padStart(2,'0').toUpperCase()}</span>`).join('');
   prevRaw = b;
 
+  if (typeof tblLive === 'function') tblLive(rpm, tps, val('map', b));
   frames++;
   const dt = (performance.now() - t0) / 1000;
   if (dt > 2) { set('vHz', (frames / dt).toFixed(1) + ' Hz'); frames = 0; t0 = performance.now(); }
@@ -680,6 +710,10 @@ $('bLive').onclick = async () => {
       const d = await send(0x72, [0x71, LIVE_T], 1);
       if (!d) return;
       const {t} = o2cfg();
+      if (T && T.cmd) {
+        const g = await T.cmd(0x04, [], 600);
+        if (g && g.st === 0 && g.data.length >= 4) boardGps = {fix: !!g.data[0], kmh: (g.data[1] << 8 | g.data[2]) / 10, sats: g.data[3]};
+      }
       const x20 = await send(0x72, [0x71, 0x20], 1);
       let o2 = null;
       if (t !== LIVE_T && t !== 0x20) { const x = await send(0x72, [0x71, t], 1); if (x) o2 = x.slice(2); }
@@ -712,6 +746,200 @@ $('bScan').onclick = () => guard(async () => {
   }
 });
 $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = false; $('bStop').disabled = true; };
+</script>
+<script>
+/* ===== ตัวดูตารางน้ำมัน / ตารางไฟ จากไฟล์ XDF + BIN ===== */
+(function () {
+  const $ = id => document.getElementById(id);
+  let tables = [], meta = {base: 0, sub: false, defLsb: true, defBits: 8}, BIN = null, mode = 'fuel', view = null;
+  const live = {rpm: null, tps: null, map: null};
+  const RE = {fuel: /fuel|inj|pulse|\bpw\b|\bve\b|afr|lambda|mixture|น้ำมัน/i, ign: /ign|spark|timing|advance|ไฟ/i};
+  const num = s => { s = String(s == null ? '' : s).trim(); return /^0x/i.test(s) ? parseInt(s, 16) : parseInt(s, 10); };
+  const txt = (el, tag) => { const x = el.getElementsByTagName(tag)[0]; return x ? x.textContent : ''; };
+
+  function parseAxis(a) {
+    const e = a.getElementsByTagName('EMBEDDEDDATA')[0], m = a.getElementsByTagName('MATH')[0];
+    const r = {
+      count: parseInt(txt(a, 'indexcount')) || 0,
+      eq: m ? (m.getAttribute('equation') || 'X') : 'X',
+      vid: (m && m.getElementsByTagName('VAR')[0]) ? m.getElementsByTagName('VAR')[0].getAttribute('id') : 'X',
+      dp: parseInt(txt(a, 'decimalpl')), unit: txt(a, 'units'),
+      labels: Array.from(a.getElementsByTagName('LABEL')).map(l => ({i: parseInt(l.getAttribute('index')), v: parseFloat(l.getAttribute('value'))}))
+    };
+    if (e) r.emb = {addr: num(e.getAttribute('mmedaddress')), bits: parseInt(e.getAttribute('mmedelementsizebits')) || 0,
+      major: parseInt(e.getAttribute('mmedmajorstridebits')) || 0, minor: parseInt(e.getAttribute('mmedminorstridebits')) || 0,
+      flags: num(e.getAttribute('mmedtypeflags')) || 0};
+    return r;
+  }
+
+  function parseXdf(text) {
+    const doc = new DOMParser().parseFromString(text, 'text/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('อ่าน XDF ไม่ได้ (ไฟล์ไม่ใช่ XML)');
+    const m = {base: 0, sub: false, defLsb: true, defBits: 8};
+    const hdr = doc.getElementsByTagName('XDFHEADER')[0];
+    if (hdr) {
+      const b = hdr.getElementsByTagName('BASEOFFSET')[0];
+      if (b) { m.base = num(b.getAttribute('offset')) || 0; m.sub = b.getAttribute('subtract') === '1'; }
+      const d = hdr.getElementsByTagName('DEFAULTS')[0];
+      if (d) { m.defLsb = d.getAttribute('lsbfirst') === '1'; m.defBits = parseInt(d.getAttribute('datasizeinbits')) || 8; }
+    }
+    const out = [];
+    for (const t of Array.from(doc.getElementsByTagName('XDFTABLE'))) {
+      const axes = {};
+      for (const a of Array.from(t.getElementsByTagName('XDFAXIS'))) axes[a.getAttribute('id')] = parseAxis(a);
+      if (axes.z && axes.z.emb) out.push({title: txt(t, 'title').trim() || '(ไม่มีชื่อ)', axes});
+    }
+    return {tables: out, meta: m};
+  }
+
+  function ev(ax, x) {
+    try {
+      const s = String(ax.eq || 'X').replace(/\^/g, '**').replace(new RegExp('\\b' + ax.vid + '\\b', 'g'), '(' + x + ')');
+      if (!/^[0-9+\-*/().\s*eE%]*$/.test(s)) return x;
+      const v = Function('"use strict";return (' + s + ')')();
+      return isFinite(v) ? v : x;
+    } catch (e) { return x; }
+  }
+  function rd(p, bits, signed, lsb) {
+    const n = bits / 8; if (p < 0 || p + n > BIN.length) return null;
+    let v = 0;
+    for (let i = 0; i < n; i++) v += BIN[p + (lsb ? i : n - 1 - i)] * Math.pow(2, 8 * i);
+    if (signed && v >= Math.pow(2, bits - 1)) v -= Math.pow(2, bits);
+    return v;
+  }
+  const baseAddr = a => (meta.sub ? a - meta.base : a + meta.base);
+
+  function readAxis(ax, n, off) {
+    if (ax && ax.emb && n) {
+      const bits = ax.emb.bits || meta.defBits, bytes = bits / 8;
+      const step = ax.emb.minor > 0 ? ax.emb.minor / 8 : bytes;
+      const lsb = (ax.emb.flags & 2) ? true : meta.defLsb, sg = !!(ax.emb.flags & 1);
+      const out = [];
+      for (let i = 0; i < n; i++) { const v = rd(baseAddr(ax.emb.addr) - off + i * step, bits, sg, lsb); if (v === null) return null; out.push(ev(ax, v)); }
+      return out;
+    }
+    if (ax && ax.labels && ax.labels.length) { const o = []; for (let i = 0; i < n; i++) { const l = ax.labels.find(x => x.i === i); o.push(l ? l.v : i); } return o; }
+    return Array.from({length: n}, (_, i) => i);
+  }
+
+  function matrix(t, off, tr) {
+    const z = t.axes.z, rows = (t.axes.y && t.axes.y.count) || z.count || 1, cols = (t.axes.x && t.axes.x.count) || (t.axes.y ? 1 : z.count) || 1;
+    const bits = z.emb.bits || meta.defBits, bytes = bits / 8;
+    const lsb = (z.emb.flags & 2) ? true : meta.defLsb, sg = !!(z.emb.flags & 1);
+    const sMin = z.emb.minor > 0 ? z.emb.minor / 8 : bytes;
+    const sMaj = z.emb.major > 0 ? z.emb.major / 8 : cols * sMin;
+    const a0 = baseAddr(z.emb.addr) - off, m = [];
+    for (let r = 0; r < rows; r++) {
+      const row = [];
+      for (let c = 0; c < cols; c++) {
+        const p = tr ? a0 + c * rows * sMin + r * sMin : a0 + r * sMaj + c * sMin;
+        const v = rd(p, bits, sg, lsb); if (v === null) return null;
+        row.push(ev(z, v));
+      }
+      m.push(row);
+    }
+    return {m, rows, cols};
+  }
+
+  function pickOffset(t, tr) {
+    const s = $('tblOff').value.trim();
+    if (s && s.toLowerCase() !== 'auto') return {off: num(s.startsWith('0x') ? s : '0x' + s) || 0, auto: false};
+    // ไฟล์ดูดจากกล่องบางทีเริ่มที่ 0x8000 (ขนาด 96KB = 0x18000) จึงต้องลบที่อยู่ออก
+    const first = BIN.length === 0x18000 ? 0x8000 : 0;
+    const cand = [first, 0, 0x8000, 0x10000, 0x4000, 0x20000, 0x2000].filter((v, i, a) => a.indexOf(v) === i);
+    for (const o of cand) {
+      const mm = matrix(t, o, tr);
+      if (mm && !mm.m.every(r => r.every(v => v === mm.m[0][0]))) return {off: o, auto: true};   // อยู่ในไฟล์และไม่ใช่ค่าเดียวทั้งตาราง
+    }
+    return {off: 0, auto: true};
+  }
+
+  const fmtAx = v => (Math.round(v * 100) / 100).toString();
+  function render() {
+    const box = $('tblView'), msg = $('tblMsg'); box.innerHTML = ''; view = null; $('tblLiveInfo').textContent = '';
+    if (!tables.length) { msg.textContent = 'ยังไม่ได้เลือกไฟล์ XDF'; return; }
+    if (!BIN) { msg.textContent = 'ยังไม่ได้เลือกไฟล์ BIN'; return; }
+    const t = tables[+$('tblSel').value]; if (!t) return;
+    const tr = $('tblTr').checked, {off, auto} = pickOffset(t, tr), mm = matrix(t, off, tr);
+    if (!mm) { msg.textContent = 'ที่อยู่ตารางอยู่นอกขนาดไฟล์ BIN — ลองใส่ค่า "ชดเชยที่อยู่" เช่น 8000 (ถ้าไฟล์ BIN เริ่มที่ 0x8000)'; return; }
+    msg.textContent = 'ที่อยู่ในไฟล์ลบออก 0x' + off.toString(16).toUpperCase() + (auto ? ' (อัตโนมัติ)' : '') + ' · ขนาด ' + mm.rows + '×' + mm.cols + ' — ถ้าตัวเลขดูเพี้ยน ลองติ๊ก "สลับแถว/คอลัมน์"';
+    const xs = readAxis(t.axes.x, mm.cols, off) || [], ys = readAxis(t.axes.y, mm.rows, off) || [];
+    let mn = Infinity, mx = -Infinity;
+    mm.m.forEach(r => r.forEach(v => { if (v < mn) mn = v; if (v > mx) mx = v; }));
+    const dp = isNaN(t.axes.z.dp) ? null : t.axes.z.dp;
+    let h = '<table style="border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums"><tr><td></td>' +
+      Array.from({length: mm.cols}, (_, c) => `<td style="padding:3px 5px;font-weight:700;background:#e9e9ee;text-align:center">${xs[c] === undefined ? c : fmtAx(xs[c])}</td>`).join('') + '</tr>';
+    for (let r = 0; r < mm.rows; r++) {
+      h += `<tr><td style="padding:3px 5px;font-weight:700;background:#e9e9ee">${ys[r] === undefined ? r : fmtAx(ys[r])}</td>`;
+      for (let c = 0; c < mm.cols; c++) {
+        const v = mm.m[r][c], k = mx > mn ? (v - mn) / (mx - mn) : 0.5;
+        h += `<td data-r="${r}" data-c="${c}" style="padding:3px 5px;text-align:center;background:hsl(${Math.round(240 - 240 * k)},70%,62%)">${dp === null ? (Number.isInteger(v) ? v : v.toFixed(2)) : v.toFixed(dp)}</td>`;
+      }
+      h += '</tr>';
+    }
+    box.innerHTML = h + '</table>';
+    const lab = (t.title + ' ' + (t.axes.y ? t.axes.y.unit : '')).toLowerCase();
+    view = {xs, ys, yIsMap: !/tps|throttle/.test(lab) && /map|kpa|load|pressure/.test(lab), rows: mm.rows, cols: mm.cols, last: null};
+    liveMark();
+  }
+
+  const nearest = (a, v) => { let b = 0, d = Infinity; a.forEach((x, i) => { const k = Math.abs(x - v); if (k < d) { d = k; b = i; } }); return b; };
+  function liveMark() {
+    if (!view || $('tbl').style.display === 'none' || live.rpm === null) return;
+    const xr = view.xs.length && Math.max(...view.xs) >= 2000;
+    const yv = view.yIsMap ? live.map : live.tps;
+    if (!xr || yv === null || !view.ys.length) { $('tblLiveInfo').textContent = 'ไฮไลต์ตำแหน่งปัจจุบันไม่ได้ (แกนของตารางนี้ไม่ใช่ รอบ × TPS/MAP)'; return; }
+    const c = nearest(view.xs, live.rpm), r = nearest(view.ys, yv);
+    if (view.last) view.last.style.boxShadow = '';
+    const cell = $('tblView').querySelector(`td[data-r="${r}"][data-c="${c}"]`);
+    if (cell) { cell.style.boxShadow = 'inset 0 0 0 3px #000'; view.last = cell; }
+    $('tblLiveInfo').textContent = `ตอนนี้: ${Math.round(live.rpm)} rpm · ${view.yIsMap ? 'MAP' : 'TPS'} ${Math.round(yv)} → ช่องที่ไฮไลต์`;
+  }
+  window.tblLive = (rpm, tps, map) => { live.rpm = rpm; live.tps = tps; live.map = map; liveMark(); };
+
+  function fillSel() {
+    const sel = $('tblSel'); sel.innerHTML = '';
+    const idx = tables.map((t, i) => i).sort((a, b) => (RE[mode].test(tables[b].title) ? 1 : 0) - (RE[mode].test(tables[a].title) ? 1 : 0) || a - b);
+    idx.forEach(i => {
+      const t = tables[i], o = document.createElement('option');
+      o.value = i; o.textContent = (RE[mode].test(t.title) ? '★ ' : '') + t.title + ' (' + ((t.axes.y && t.axes.y.count) || 1) + '×' + ((t.axes.x && t.axes.x.count) || t.axes.z.count) + ')';
+      sel.appendChild(o);
+    });
+    sel.selectedIndex = 0;
+  }
+  function status() {
+    $('tblFiles').textContent = 'XDF: ' + (tables.length ? tables.length + ' ตาราง' : 'ยังไม่มี') + ' · BIN: ' + (BIN ? (BIN.length / 1024).toFixed(0) + ' KB' : 'ยังไม่มี');
+  }
+
+  const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+  function loadXdf(text, save) {
+    const r = parseXdf(text); tables = r.tables; meta = r.meta;
+    if (save) store('tbl_xdf', text);
+    fillSel(); status(); render();
+  }
+  function loadBin(u8, save) { BIN = u8; if (save) store('tbl_bin', b64(u8)); status(); render(); }
+
+  $('fXdf').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => loadXdf(t, true)).catch(err => { $('tblMsg').textContent = err.message; }); };
+  $('fBin').onchange = e => { const f = e.target.files[0]; if (!f) return; f.arrayBuffer().then(b => loadBin(new Uint8Array(b), true)); };
+  $('tblSel').onchange = render; $('tblOff').onchange = render; $('tblTr').onchange = render;
+  $('tblClose').onclick = () => { $('tbl').style.display = 'none'; };
+  $('tblClear').onclick = () => { try { localStorage.removeItem('tbl_xdf'); localStorage.removeItem('tbl_bin'); } catch (e) {} tables = []; BIN = null; fillSel(); status(); render(); };
+
+  function open(m) {
+    if (isLocked()) { showLock(); return; }
+    mode = m; $('tblTitle').textContent = m === 'fuel' ? 'ตารางน้ำมัน' : 'ตารางไฟ (จุดระเบิด)';
+    $('tbl').style.display = 'block';
+    if (!tables.length) { try { const x = localStorage.getItem('tbl_xdf'); if (x) loadXdf(x, false); } catch (e) { $('tblMsg').textContent = e.message; } }
+    if (!BIN) { try { const b = localStorage.getItem('tbl_bin'); if (b) BIN = unb64(b); } catch (e) {} }
+    fillSel(); status(); render();
+  }
+  $('bFuelTbl').onclick = () => open('fuel');
+  $('bIgnTbl').onclick = () => open('ign');
+  window.tblApi = {loadXdf, loadBin, open, render};   // สำหรับทดสอบ
+})();
 </script>
 </body>
 </html>
