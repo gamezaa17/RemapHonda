@@ -75,6 +75,7 @@
     <label class="mut">ไฟล์ XDF<input type="file" id="fXdf"></label>
     <label class="mut">ไฟล์ BIN<input type="file" id="fBin"></label>
     <div id="tblFiles" class="mut" style="margin-top:6px"></div>
+    <div id="tblDiag" class="mut" style="margin-top:4px;color:#b26a00;word-break:break-word"></div>
     <button id="tblClear">ล้างไฟล์ที่จำไว้</button>
   </div>
   <div class="card">
@@ -772,9 +773,17 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
     return r;
   }
 
+  let diag = '';
   function parseXdf(text) {
-    const doc = new DOMParser().parseFromString(text, 'text/xml');
-    if (doc.getElementsByTagName('parsererror').length) throw new Error('อ่าน XDF ไม่ได้ (ไฟล์ไม่ใช่ XML)');
+    const P = t => new DOMParser().parseFromString(t, 'text/xml');
+    let doc = P(text);
+    if (doc.getElementsByTagName('parsererror').length) {
+      // ลองซ่อม: & ที่ไม่ใช่ entity และตัวอักษรควบคุม
+      const fixed = text.replace(/&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);)/gi, '&amp;').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
+      doc = P(fixed);
+      if (doc.getElementsByTagName('parsererror').length)
+        throw new Error('อ่าน XDF ไม่ได้ (XML ผิดรูปแบบ): ' + doc.getElementsByTagName('parsererror')[0].textContent.slice(0, 120));
+    }
     const m = {base: 0, sub: false, defLsb: true, defBits: 8};
     const hdr = doc.getElementsByTagName('XDFHEADER')[0];
     if (hdr) {
@@ -783,12 +792,19 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
       const d = hdr.getElementsByTagName('DEFAULTS')[0];
       if (d) { m.defLsb = d.getAttribute('lsbfirst') === '1'; m.defBits = parseInt(d.getAttribute('datasizeinbits')) || 8; }
     }
-    const out = [];
-    for (const t of Array.from(doc.getElementsByTagName('XDFTABLE'))) {
+    const all = Array.from(doc.getElementsByTagName('XDFTABLE')), out = [];
+    for (const t of all) {
       const axes = {};
-      for (const a of Array.from(t.getElementsByTagName('XDFAXIS'))) axes[a.getAttribute('id')] = parseAxis(a);
+      for (const a of Array.from(t.getElementsByTagName('XDFAXIS'))) axes[(a.getAttribute('id') || '').toLowerCase()] = parseAxis(a);
       if (axes.z && axes.z.emb) out.push({title: txt(t, 'title').trim() || '(ไม่มีชื่อ)', axes});
     }
+    diag = 'root=<' + (doc.documentElement ? doc.documentElement.nodeName : '?') + '> XDFTABLE ' + all.length + ' ตัว, ใช้ได้ ' + out.length + ' ตัว';
+    if (all.length && !out.length) {
+      const t = all[0], names = {}; Array.from(t.getElementsByTagName('*')).forEach(e => names[e.nodeName] = (names[e.nodeName] || 0) + 1);
+      diag += ' | ตารางแรกมีแท็ก: ' + Object.entries(names).map(([k, v]) => k + '×' + v).join(', ') +
+        ' | axis id: ' + Array.from(t.getElementsByTagName('XDFAXIS')).map(a => a.getAttribute('id')).join(',');
+    }
+    if (!all.length) diag += ' | ต้นไฟล์: ' + text.slice(0, 80).replace(/\s+/g, ' ');
     return {tables: out, meta: m};
   }
 
@@ -841,9 +857,25 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
     return {m, rows, cols};
   }
 
+  let autoCache = undefined;
+  const mono = v => v && v.length >= 5 && v.every((x, i) => i === 0 || x > v[i - 1]);   // แกนจริงต้องเรียงจากน้อยไปมาก
+  function autoOff() {
+    if (autoCache !== undefined) return autoCache;
+    let best = null;
+    for (let o = 0; o <= 0x40000; o += 0x1000) {
+      let sc = 0;
+      for (const t of tables) for (const k of ['x', 'y']) {
+        const a = t.axes[k]; if (a && a.emb && a.count >= 5 && mono(readAxis(a, a.count, o))) sc++;
+      }
+      if (sc > 0 && (!best || sc > best.sc)) best = {o, sc};
+    }
+    return (autoCache = best ? best.o : null);
+  }
   function pickOffset(t, tr) {
     const s = $('tblOff').value.trim();
     if (s && s.toLowerCase() !== 'auto') return {off: num(s.startsWith('0x') ? s : '0x' + s) || 0, auto: false};
+    const ao = autoOff();
+    if (ao !== null && matrix(t, ao, tr)) return {off: ao, auto: true};
     // ไฟล์ดูดจากกล่องบางทีเริ่มที่ 0x8000 (ขนาด 96KB = 0x18000) จึงต้องลบที่อยู่ออก
     const first = BIN.length === 0x18000 ? 0x8000 : 0;
     const cand = [first, 0, 0x8000, 0x10000, 0x4000, 0x20000, 0x2000].filter((v, i, a) => a.indexOf(v) === i);
@@ -916,13 +948,28 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 
   function loadXdf(text, save) {
+    autoCache = undefined;
     const r = parseXdf(text); tables = r.tables; meta = r.meta;
     if (save) store('tbl_xdf', text);
     fillSel(); status(); render();
   }
-  function loadBin(u8, save) { BIN = u8; if (save) store('tbl_bin', b64(u8)); status(); render(); }
+  function loadBin(u8, save) { autoCache = undefined; BIN = u8; if (save) store('tbl_bin', b64(u8)); status(); render(); }
 
-  $('fXdf').onchange = e => { const f = e.target.files[0]; if (!f) return; f.text().then(t => loadXdf(t, true)).catch(err => { $('tblMsg').textContent = err.message; }); };
+  async function decodeText(f) {
+    const u = new Uint8Array(await f.arrayBuffer());
+    if (u[0] === 0xFF && u[1] === 0xFE) return new TextDecoder('utf-16le').decode(u).replace(/^\uFEFF/, '');
+    if (u[0] === 0xFE && u[1] === 0xFF) return new TextDecoder('utf-16be').decode(u).replace(/^\uFEFF/, '');
+    let z = 0; for (let i = 0; i < Math.min(300, u.length); i++) if (u[i] === 0) z++;
+    if (z > 30) return new TextDecoder('utf-16le').decode(u);
+    try { return new TextDecoder('utf-8', {fatal: true}).decode(u).replace(/^\uFEFF/, ''); }
+    catch (e) { return new TextDecoder('windows-1252').decode(u); }
+  }
+  $('fXdf').onchange = e => {
+    const f = e.target.files[0]; if (!f) return;
+    $('tblDiag').textContent = 'กำลังอ่าน ' + f.name + ' (' + f.size + ' ไบต์)…';
+    decodeText(f).then(t => { loadXdf(t, true); $('tblDiag').textContent = f.name + ' · ' + diag; })
+      .catch(err => { $('tblDiag').textContent = 'ผิดพลาด: ' + err.message; });
+  };
   $('fBin').onchange = e => { const f = e.target.files[0]; if (!f) return; f.arrayBuffer().then(b => loadBin(new Uint8Array(b), true)); };
   $('tblSel').onchange = render; $('tblOff').onchange = render; $('tblTr').onchange = render;
   $('tblClose').onclick = () => { $('tbl').style.display = 'none'; };
