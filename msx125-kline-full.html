@@ -180,7 +180,7 @@
     <button id="bLogCp" style="margin:0 0 8px">คัดลอก Log</button>
     <pre id="log"></pre>
   </div>
-  <div class="mut" style="text-align:center;margin:10px 0 24px">build 20-ธ.ค. ค</div>
+  <div class="mut" style="text-align:center;margin:10px 0 24px">build 20-ธ.ค. จ</div>
 </main>
 
 <script>
@@ -775,7 +775,7 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
   }
 
   let diag = '';
-  const BUILD = 'build 20-ธ.ค. ค';
+  const BUILD = 'build 20-ธ.ค. จ';
   const dec = v => String(v == null ? '' : v).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
   function attrsOf(str) { const o = {}; str.replace(/([\w:]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g, (m, k, a, b) => { o[k] = a !== undefined ? a : b; return m; }); return o; }
   const tagOf = (s, n) => { const m = s.match(new RegExp('<' + n + '\\b([^>]*)>', 'i')); return m ? attrsOf(m[1]) : null; };
@@ -917,9 +917,45 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
   }
 
   const fmtAx = v => (Math.round(v * 100) / 100).toString();
+  // ตารางตั้งต้นของ K26-901 (หาจากไฟล์ BIN ของผู้ใช้โดยจับคู่ค่ากับ TunerPro) — ต้องตรวจเทียบ TunerPro ทุกครั้ง
+  const K26 = {size: 0xC000, rpm: 0x7610, tps: 0x764A, tabs: [
+    {title: 'น้ำมัน เกียร์ 1-4 (ms)', addr: 0x767C}, {title: 'น้ำมัน เกียร์ N (ms) — ค่าเหมือนตารางแรกในไฟล์นี้', addr: 0x7C26}],
+    ign: [{title: 'ไฟ เกียร์ 1-4 (°)', addr: 0x81D0}, {title: 'ไฟ เกียร์ N (°) — ค่าเหมือนตารางแรกในไฟล์นี้', addr: 0x84A5}]};
+  const rd16 = a => BIN[a] | BIN[a + 1] << 8;
+  function builtinOk() { return BIN && BIN.length === K26.size && rd16(K26.rpm) === 2913 && rd16(K26.tps) === 0 && rd16(K26.tps + 48) === 743; }
+  function renderBuiltin(i) {
+    const box = $('tblView'), msg = $('tblMsg');
+    const rpm = Array.from({length: 29}, (_, k) => Math.round(rd16(K26.rpm + 2 * k) * 9000 / 32768));
+    const tps = Array.from({length: 25}, (_, k) => Math.round(rd16(K26.tps + 2 * k) * 1000 / 1024) / 10);
+    const ig = mode === 'ign', a0 = (ig ? K26.ign : K26.tabs)[i].addr, m = [];
+    for (let r = 0; r < 29; r++) { const row = []; for (let c = 0; c < 25; c++) row.push(ig ? (BIN[a0 + r * 25 + c] - 44) * 5 / 14 : rd16(a0 + (r * 25 + c) * 2) / 1000); m.push(row); }
+    msg.textContent = 'ตารางตั้งต้น K26-901 · ที่อยู่ 0x' + a0.toString(16).toUpperCase() + (ig ? ' (8 บิต, องศา = (raw−44)×5/14)' : '') + ' · แถว=รอบ คอลัมน์=TPS% · ตรวจเทียบกับ TunerPro ก่อนเชื่อถือ';
+    drawGrid(box, tps, rpm, m, ig ? 2 : 3, false, true);
+  }
+  function drawGrid(box, xs, ys, m, dp, yIsMap, rpmRows) {
+    const rows = m.length, cols = m[0].length;
+    let mn = Infinity, mx = -Infinity;
+    m.forEach(r => r.forEach(v => { if (v < mn) mn = v; if (v > mx) mx = v; }));
+    let h = '<table style="border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums"><tr><td></td>' +
+      Array.from({length: cols}, (_, c) => `<td style="padding:3px 5px;font-weight:700;background:#e9e9ee;text-align:center">${xs[c] === undefined ? c : fmtAx(xs[c])}</td>`).join('') + '</tr>';
+    for (let r = 0; r < rows; r++) {
+      h += `<tr><td style="padding:3px 5px;font-weight:700;background:#e9e9ee">${ys[r] === undefined ? r : fmtAx(ys[r])}</td>`;
+      for (let c = 0; c < cols; c++) {
+        const v = m[r][c], k = mx > mn ? (v - mn) / (mx - mn) : 0.5;
+        h += `<td data-r="${r}" data-c="${c}" style="padding:3px 5px;text-align:center;background:hsl(${Math.round(240 - 240 * k)},70%,62%)">${dp === null ? (Number.isInteger(v) ? v : v.toFixed(2)) : v.toFixed(dp)}</td>`;
+      }
+      h += '</tr>';
+    }
+    box.innerHTML = h + '</table>';
+    view = {xs, ys, yIsMap, rows, cols, last: null, rpmRows: !!rpmRows};
+    liveMark();
+  }
   function render() {
     const box = $('tblView'), msg = $('tblMsg'); box.innerHTML = ''; view = null; $('tblLiveInfo').textContent = '';
-    if (!tables.length) { msg.textContent = 'ยังไม่ได้เลือกไฟล์ XDF'; return; }
+    const sv = $('tblSel').value;
+    if (/^b\d+$/.test(sv)) { if (builtinOk()) renderBuiltin(+sv.slice(1)); else msg.textContent = 'ไฟล์ BIN ไม่ตรงกับ K26-901 (ต้องขนาด 48 KB และมีแกนรอบ/TPS ตรงตำแหน่ง)'; return; }
+    if (mode === 'ign' && !tables.length) { msg.textContent = 'ยังไม่ได้เลือกไฟล์ BIN (หรือ XDF)'; return; }
+    if (!tables.length) { msg.textContent = 'ยังไม่ได้เลือกไฟล์ BIN (หรือ XDF)'; return; }
     if (!BIN) { msg.textContent = 'ยังไม่ได้เลือกไฟล์ BIN'; return; }
     const t = tables[+$('tblSel').value]; if (!t) return;
     const tr = $('tblTr').checked, {off, auto} = pickOffset(t, tr), mm = matrix(t, off, tr);
@@ -948,10 +984,10 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
   const nearest = (a, v) => { let b = 0, d = Infinity; a.forEach((x, i) => { const k = Math.abs(x - v); if (k < d) { d = k; b = i; } }); return b; };
   function liveMark() {
     if (!view || $('tbl').style.display === 'none' || live.rpm === null) return;
-    const xr = view.xs.length && Math.max(...view.xs) >= 2000;
+    const xr = view.rpmRows ? Math.max(...view.ys) >= 2000 : view.xs.length && Math.max(...view.xs) >= 2000;
     const yv = view.yIsMap ? live.map : live.tps;
     if (!xr || yv === null || !view.ys.length) { $('tblLiveInfo').textContent = 'ไฮไลต์ตำแหน่งปัจจุบันไม่ได้ (แกนของตารางนี้ไม่ใช่ รอบ × TPS/MAP)'; return; }
-    const c = nearest(view.xs, live.rpm), r = nearest(view.ys, yv);
+    const c = view.rpmRows ? nearest(view.xs, yv) : nearest(view.xs, live.rpm), r = view.rpmRows ? nearest(view.ys, live.rpm) : nearest(view.ys, yv);
     if (view.last) view.last.style.boxShadow = '';
     const cell = $('tblView').querySelector(`td[data-r="${r}"][data-c="${c}"]`);
     if (cell) { cell.style.boxShadow = 'inset 0 0 0 3px #000'; view.last = cell; }
@@ -967,6 +1003,7 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
       o.value = i; o.textContent = (RE[mode].test(t.title) ? '★ ' : '') + t.title + ' (' + ((t.axes.y && t.axes.y.count) || 1) + '×' + ((t.axes.x && t.axes.x.count) || t.axes.z.count) + ')';
       sel.appendChild(o);
     });
+    if (builtinOk()) (mode === 'fuel' ? K26.tabs : K26.ign).forEach((t, i) => { const o = document.createElement('option'); o.value = 'b' + i; o.textContent = '★ ' + t.title; sel.insertBefore(o, sel.children[i]); });
     sel.selectedIndex = 0;
   }
   function status() {
@@ -983,7 +1020,7 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
     if (save) store('tbl_xdf', text);
     fillSel(); status(); render();
   }
-  function loadBin(u8, save) { autoCache = undefined; BIN = u8; if (save) store('tbl_bin', b64(u8)); status(); render(); }
+  function loadBin(u8, save) { autoCache = undefined; BIN = u8; if (save) store('tbl_bin', b64(u8)); fillSel(); status(); render(); }
 
   async function decodeText(f) {
     const u = new Uint8Array(await f.arrayBuffer());
