@@ -108,9 +108,9 @@
       <div class="kv"><small>คันเร่ง TPS</small><b id="vTps">—</b><div class="bar sm"><i id="tpsBar"></i></div></div>
       <div class="kv"><small>ความเร็ว</small><b id="vSpd">—</b></div>
       <div class="kv"><small>O2 Sensor</small><b id="vO2">—</b><em id="sO2"></em></div>
-      <div class="kv"><small>อุณหภูมิเครื่อง (ECT)</small><b id="vEct">—</b></div>
-      <div class="kv"><small>อุณหภูมิอากาศ (IAT)</small><b id="vIat">—</b></div>
-      <div class="kv"><small>แรงดันท่อไอดี (MAP)</small><b id="vMap">—</b></div>
+      <div class="kv"><small>อุณหภูมิ A (ดิบ, ต่ำ=ร้อน)</small><b id="vEct">—</b></div>
+      <div class="kv"><small>อุณหภูมิ B (ดิบ)</small><b id="vIat">—</b></div>
+      <div class="kv"><small>MAP (ประมาณ)</small><b id="vMap">—</b></div>
       <div class="kv"><small>รอบต่อวินาที</small><b id="vHz">—</b></div>
     </div>
 
@@ -118,10 +118,11 @@
       <summary class="mut">ตั้งค่าตำแหน่ง O2 / ดูค่าดิบ</summary>
       <div class="mut" style="margin:8px 0">ยังไม่รู้แน่ว่า K26 เก็บค่า O2 ไว้ที่ไบต์ไหน ให้บิดเร่งแล้วปล่อยตอนเครื่องร้อน ไบต์ที่แกว่งราว 0.1–0.9V คือ O2 จากนั้นใส่ตำแหน่งที่นี่ หรือกด "สแกนตาราง" เพื่อหาในตารางอื่น</div>
       <div class="row">
-        <label class="mut">ตาราง (hex)<input id="o2Tab" value="20"></label>
-        <label class="mut">ไบต์ที่<input id="o2Idx" type="number" value="0"></label>
+        <label class="mut">ตาราง (hex)<input id="o2Tab" value="17"></label>
+        <label class="mut">ไบต์ที่<input id="o2Idx" type="number" value="99"></label>
       </div>
       <button id="bScan" disabled>สแกนตาราง (ดูผลใน Log)</button>
+      <button id="bScanAll" disabled>สแกนทุกตาราง 00–FF (หา km/h, O2)</button>
       <div id="hdr" class="mut" style="margin-top:8px">ยังไม่มีข้อมูล</div>
       <div id="raw" class="raw"></div>
 
@@ -432,7 +433,7 @@ async function guard(fn) {
   busy = false;
 }
 
-const ACT = ['bRead','bClear','bLive','bScan','bRec'];
+const ACT = ['bRead','bClear','bLive','bScan','bScanAll','bRec'];
 function setState(txt, ok) {
   $('st').textContent = txt; $('st').className = ok ? 'ok' : '';
   ACT.forEach(b => $(b).disabled = !ok);
@@ -497,12 +498,12 @@ $('bClear').onclick = () => guard(async () => {
 
 /* --- O2 setting (remembered per browser) --- */
 try {
-  const s = JSON.parse(localStorage.getItem('o2cfg2') || 'null');
+  const s = JSON.parse(localStorage.getItem('o2cfg3') || 'null');
   if (s) { $('o2Tab').value = s.t; $('o2Idx').value = s.i; }
 } catch (e) {}
 function o2cfg() {
-  const t = parseInt($('o2Tab').value, 16) || 0x20, i = parseInt($('o2Idx').value) || 0;
-  try { localStorage.setItem('o2cfg2', JSON.stringify({t: t.toString(16), i})); } catch (e) {}
+  const t = parseInt($('o2Tab').value, 16) || 0x17, i = parseInt($('o2Idx').value); if (isNaN(i)) i = 99;
+  try { localStorage.setItem('o2cfg3', JSON.stringify({t: t.toString(16), i})); } catch (e) {}
   return {t, i};
 }
 
@@ -511,20 +512,21 @@ const cls = (id, txt, c) => { $(id).textContent = txt; $(id).className = c; };
 let prevRaw = [], frames = 0, t0 = performance.now();
 
 const LIVE_T = 0x17;   // ตารางข้อมูลสดของกล่อง K26
-const MAP_DEF = {   // ตารางข้อมูลสด = 0x17 (ยืนยันจากการทดสอบกับ K26: รอบ, แบต / ยังไม่ยืนยัน: TPS) — i:99 = ยังไม่รู้ตำแหน่ง
+const MAP_DEF = {   // ยืนยันจากการทดสอบกับ K26 — t:0x20 = อ่านจากตาราง 20 | i:99 = ยังไม่รู้ตำแหน่ง
   rpm:{n:'รอบเครื่อง',i:0,size:2,end:'be',mul:1,add:0},
-  tps:{n:'TPS (หน่วยดิบ)',i:3,size:1,end:'be',mul:1,add:0},
+  tps:{n:'TPS %',i:3,size:1,end:'be',mul:0.6536,add:0},
   bat:{n:'แบต V',i:10,size:1,end:'be',mul:0.1,add:0},
   spd:{n:'km/h',i:99,size:1,end:'be',mul:1,add:0},
-  ect:{n:'ECT °C',i:99,size:1,end:'be',mul:1,add:0},
-  iat:{n:'IAT °C',i:99,size:1,end:'be',mul:1,add:0},
-  map:{n:'MAP kPa',i:99,size:1,end:'be',mul:1,add:0},
+  ect:{n:'อุณหภูมิ A ดิบ',i:4,size:1,end:'be',mul:1,add:0},
+  iat:{n:'อุณหภูมิ B ดิบ',i:5,size:1,end:'be',mul:1,add:0},
+  map:{n:'MAP kPa (ตาราง 20)',t:0x20,i:0,size:1,end:'be',mul:0.5,add:0},
 };
+let EX = [];
 let MAP = JSON.parse(JSON.stringify(MAP_DEF));
-try { const m = JSON.parse(localStorage.getItem('mapcfg2') || 'null'); if (m) for (const k in MAP) if (m[k]) Object.assign(MAP[k], m[k]); } catch (e) {}
-function saveMap() { try { localStorage.setItem('mapcfg2', JSON.stringify(MAP)); } catch (e) {} }
-function val(k, b) {
-  const f = MAP[k]; if (b[f.i] === undefined) return null;
+try { const m = JSON.parse(localStorage.getItem('mapcfg3') || 'null'); if (m) for (const k in MAP) if (m[k]) Object.assign(MAP[k], m[k]); } catch (e) {}
+function saveMap() { try { localStorage.setItem('mapcfg3', JSON.stringify(MAP)); } catch (e) {} }
+function val(k, b0) {
+  const f = MAP[k]; const b = f.t === 0x20 ? EX : b0; if (b[f.i] === undefined) return null;
   let r = b[f.i];
   if (f.size === 2) { if (b[f.i + 1] === undefined) return null; r = f.end === 'be' ? (b[f.i] << 8 | b[f.i + 1]) : (b[f.i + 1] << 8 | b[f.i]); }
   return r * f.mul + f.add;
@@ -549,7 +551,8 @@ let rec = null;
 const fmt = (v, d = 0) => v === null ? '—' : (+v).toFixed(d);
 
 let lastD = [];
-function showLive(d, o2data) {
+function showLive(d, o2data, ex) {
+  EX = ex || [];
   lastD = d;
   const b = d.slice(2);
   if (rec) rec.push(b.slice());
@@ -560,7 +563,7 @@ function showLive(d, o2data) {
   set('vRpm', rpm === null ? '—' : Math.round(rpm).toLocaleString());
   $('rpmBar').style.width = Math.min((rpm || 0) / 10000 * 100, 100) + '%';
 
-  const tps = val('tps', b);
+  let tps = val('tps', b); if (tps !== null) tps = Math.max(0, Math.min(100, tps));
   set('vTps', fmt(tps) + ' %');
   $('tpsBar').style.width = Math.max(0, Math.min(tps || 0, 100)) + '%';
 
@@ -573,19 +576,19 @@ function showLive(d, o2data) {
   else cls('sBat', 'สูงเกิน / เช็กเรกูเลเตอร์', 'r');
 
   set('vSpd', fmt(val('spd', b)) + ' km/h');
-  set('vEct', fmt(val('ect', b)) + ' °C');
-  set('vIat', fmt(val('iat', b)) + ' °C');
+  set('vEct', fmt(val('ect', b)));
+  set('vIat', fmt(val('iat', b)));
   set('vMap', fmt(val('map', b)) + ' kPa');
 
-  const {i} = o2cfg();
-  const src = o2data || b;
+  const {t: t0cfg, i} = o2cfg();
+  const src = (t0cfg === 0x20 ? EX : (o2data || b));
   if (src[i] !== undefined) {
     const v = src[i] * 5 / 256;
     set('vO2', v.toFixed(2) + ' V');
     if (v < 0.35) cls('sO2', 'บาง (Lean)', 'y');
     else if (v > 0.6) cls('sO2', 'หนา (Rich)', 'r');
     else cls('sO2', 'สมดุล', 'g');
-  } else { set('vO2', '—'); cls('sO2', 'ไม่มีไบต์นี้', 'mut'); }
+  } else { set('vO2', '—'); cls('sO2', 'ยังไม่พบตำแหน่ง O2', 'mut'); }
 
   $('raw').innerHTML = b.map((x, k) =>
     `<span class="${prevRaw.length && prevRaw[k] !== x ? 'chg' : ''}"><small>${k}</small>${x.toString(16).padStart(2,'0').toUpperCase()}</span>`).join('');
@@ -661,14 +664,30 @@ $('bLive').onclick = async () => {
       const d = await send(0x72, [0x71, LIVE_T], 1);
       if (!d) return;
       const {t} = o2cfg();
+      const x20 = await send(0x72, [0x71, 0x20], 1);
       let o2 = null;
-      if (t !== LIVE_T) { const x = await send(0x72, [0x71, t], 1); if (x) o2 = x.slice(2); }
-      showLive(d, o2);
+      if (t !== LIVE_T && t !== 0x20) { const x = await send(0x72, [0x71, t], 1); if (x) o2 = x.slice(2); }
+      showLive(d, o2, x20 ? x20.slice(2) : []);
     });
     await sleep(60);
   }
 };
 
+$('bScanAll').onclick = async () => {
+  if (busy) return; if (isLocked()) { showLock(); return; }
+  liveOn = false; busy = true; muteLog = true; $('bScanAll').disabled = true;
+  let o = 'ตารางที่มีข้อมูล (สแกน 00–FF)\n';
+  try {
+    for (let t = 0; t < 256; t++) {
+      $('recMsg').textContent = 'สแกนตาราง ' + t.toString(16).toUpperCase().padStart(2, '0') + ' / FF';
+      const d = await send(0x72, [0x71, t], 1);
+      if (d && d.length > 2) o += t.toString(16).toUpperCase().padStart(2, '0') + ': ' + hex(d.slice(2)) + '\n';
+    }
+  } catch (e) { o += 'ERR: ' + e.message + '\n'; }
+  muteLog = false; busy = false; $('bScanAll').disabled = false;
+  $('recMsg').textContent = 'สแกนเสร็จ กด "คัดลอกผล"';
+  $('recOut').value = o;
+};
 $('bScan').onclick = () => guard(async () => {
   log('--- สแกนตาราง ---');
   for (const t of [0x10,0x11,0x12,0x13,0x17,0x20,0x21,0x60,0x61,0x70,0xD0,0xD1]) {
