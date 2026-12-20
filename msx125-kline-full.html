@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MSX125 K-Line ช่างเกมส์</title>
+<title>MSX125 K-Line Diag</title>
 <style>
   :root{--red:#d71920;--bg:#f5f5f7;--card:#fff;--txt:#1d1d1f;--mut:#6e6e73}
   *{box-sizing:border-box}
@@ -55,7 +55,7 @@
 </style>
 </head>
 <body>
-<header><b>MSX125 K-Line By<span>ช่างเกมส์</span></b><span><span id="st">ยังไม่เชื่อมต่อ</span><span id="trial"></span> <button id="bOpenLock" style="width:auto;margin:0 0 0 6px;padding:4px 10px;font-size:12px;border-radius:99px">ปลดล็อก</button></span></header>
+<header><b>MSX125 <span>K-Line</span> Diag</b><span><span id="st">ยังไม่เชื่อมต่อ</span><span id="trial"></span> <button id="bOpenLock" style="width:auto;margin:0 0 0 6px;padding:4px 10px;font-size:12px;border-radius:99px">ปลดล็อก</button></span></header>
 <div id="lock"><div class="box">
   <h3 id="lockTitle">หมดเวลาทดลองใช้</h3>
   <div class="mut">ใส่ชื่อผู้ใช้และรหัสผ่านเพื่อปลดล็อกการใช้งานต่อ</div>
@@ -68,6 +68,7 @@
 <main>
   <div class="card">
     <h3>การเชื่อมต่อ ECU (38770-K26-901)</h3>
+    <div id="support" class="mut" style="color:#b26a00;font-weight:600"></div>
     <div class="mut">เปิดสวิตช์กุญแจ (ไม่ต้องสตาร์ท) แล้วเลือกช่องทาง<br>
       • USB: สาย FTDI → OTG<br>
       • Bluetooth: บอร์ด ESP32 "MSX-KLINE" (SPP ต้องจับคู่ในตั้งค่ามือถือก่อน)</div>
@@ -140,6 +141,7 @@
 
   <div class="card">
     <h3>Log</h3>
+    <button id="bLogCp" style="margin:0 0 8px">คัดลอก Log</button>
     <pre id="log"></pre>
   </div>
 </main>
@@ -150,7 +152,6 @@ const TRIAL_MS = 15 * 60 * 1000;
 // วิธีที่ 1: บัญชีในไฟล์ — "ชื่อผู้ใช้": "sha256 ของรหัสผ่าน (hex 64 ตัว)"
 const LOCAL_USERS = {
   /* __USERS__ */
-  "admingame": "93d314feea4cdd709478755555951fc351acd3e6c2df44d7c59607339bba5eae",
 };
 // วิธีที่ 2 (ไม่ใช้ก็ปล่อยว่าง): URL เซิร์ฟเวอร์ที่ตรวจรหัสผ่าน รับ POST {username,password} ตอบ {"ok":true}
 const AUTH_URL = '';
@@ -429,7 +430,14 @@ function setState(txt, ok) {
 function onLost() { liveOn = false; T = null; setState('หลุดการเชื่อมต่อ', false); }
 
 const MAKERS = {usb: ftdiTransport, spp: sppTransport, ble: bleTransport};
+const NEED = {usb:'usb', spp:'serial', ble:'bluetooth'};
+const WHY = {
+  usb: 'USB (WebUSB) ใช้ได้เฉพาะ Chrome/Edge บน Android หรือคอม — iPhone/iPad ใช้ไม่ได้',
+  spp: 'Bluetooth SPP (Web Serial) ใช้ได้เฉพาะ Chrome/Edge บน Android หรือคอม — iPhone/iPad ใช้ไม่ได้',
+  ble: 'Bluetooth BLE (Web Bluetooth) บน iPhone ต้องเปิดผ่านแอป Bluefy ส่วน Android ใช้ Chrome'
+};
 document.querySelectorAll('[data-tr]').forEach(btn => btn.onclick = () => guard(async () => {
+  if (!navigator[NEED[btn.dataset.tr]]) { alert('เบราว์เซอร์นี้ไม่รองรับช่องทางนี้\n\n' + WHY[btn.dataset.tr]); return; }
   if (T) await T.close();
   T = MAKERS[btn.dataset.tr]();
   log('เปิด ' + T.name + '...');
@@ -442,9 +450,15 @@ document.querySelectorAll('[data-tr]').forEach(btn => btn.onclick = () => guard(
 
 $('bDisc').onclick = async () => { liveOn = false; if (T) await T.close(); T = null; setState('ยังไม่เชื่อมต่อ', false); };
 
+(function () {
+  const ok = ['usb','serial','bluetooth'].filter(a => navigator[a]);
+  const el = document.getElementById('support');
+  if (!ok.length) el.textContent = '⚠ เบราว์เซอร์นี้ไม่รองรับการเชื่อมต่อใดเลย (iPhone: ใช้แอป Bluefy กับบอร์ด BLE / Android: ใช้ Chrome)';
+  else if (ok.length < 3) el.textContent = 'เบราว์เซอร์นี้รองรับ: ' + ok.map(a => ({usb:'USB',serial:'SPP',bluetooth:'BLE'}[a])).join(', ');
+})();
 // แสดงว่าเบราว์เซอร์นี้รองรับช่องทางไหน
 [['usb','usb'],['spp','serial'],['ble','bluetooth']].forEach(([k, api]) => {
-  if (!navigator[api]) { const b = document.querySelector(`[data-tr="${k}"]`); b.disabled = true; b.title = 'เบราว์เซอร์นี้ไม่รองรับ'; }
+  if (!navigator[api]) { const b = document.querySelector(`[data-tr="${k}"]`); b.style.opacity = '.45'; }
 });
 
 async function readFaults(table) {
@@ -522,7 +536,9 @@ $('bMapReset').onclick = () => { MAP = JSON.parse(JSON.stringify(MAP_DEF)); save
 let rec = null;
 const fmt = (v, d = 0) => v === null ? '—' : (+v).toFixed(d);
 
+let lastD = [];
 function showLive(d, o2data) {
+  lastD = d;
   const b = d.slice(2);
   if (rec) rec.push(b.slice());
   $('hdr').textContent = 'ตอบกลับ: ' + hex(d.slice(0, 2)) + ' | ข้อมูล ' + b.length + ' ไบต์' +
@@ -583,7 +599,7 @@ $('bRec').onclick = async () => {
   $('bRec').disabled = false; $('recMsg').textContent = 'เสร็จแล้ว กด "คัดลอกผล" ส่งให้ผู้ช่วยดูได้';
   const n = Math.min(...res.map(r => r.length ? r[0].length : 0));
   let o = 'เฟรมต่อช่วง: ' + res.map(r => r.length).join(', ') + '\n';
-  if (!n) { o += 'ไม่ได้รับข้อมูลเลย\n'; $('recOut').value = o; return; }
+  if (!n) { o += 'ECU ตอบกลับมา แต่ไม่มีไบต์ข้อมูลตาราง\nคำตอบล่าสุด (หลังตัด 2 ไบต์หัวเฟรม): ' + (lastD.length ? hex(lastD) : '(ว่าง)') + '\nแปลว่าตาราง 0x11 น่าจะไม่ใช่ตารางข้อมูลสดของกล่องนี้ ให้กด "สแกนตาราง" แล้วคัดลอก Log ส่งมา\n'; $('recOut').value = o + '\nLog ล่าสุด:\n' + $('log').textContent.split('\n').slice(-30).join('\n'); return; }
   const m = res.map(r => Array.from({length: n}, (_, k) => med(r.map(f => f[k]))));
   const rg = res.map(r => Array.from({length: n}, (_, k) => { const v = r.map(f => f[k]); return Math.min(...v) + '-' + Math.max(...v); }));
   ['เดินเบา', 'เร่ง', 'เดินเบาหลังปล่อย'].forEach((nm, j) => { o += nm + ' (กลาง): ' + hex(m[j]) + '\n'; });
@@ -602,6 +618,7 @@ $('bRec').onclick = async () => {
   res.forEach((r, j) => r.slice(0, 3).forEach(f => o += '  [' + j + '] ' + hex(f) + '\n'));
   $('recOut').value = o;
 };
+$('bLogCp').onclick = () => navigator.clipboard && navigator.clipboard.writeText($('log').textContent);
 $('bRecCp').onclick = () => { $('recOut').select(); navigator.clipboard && navigator.clipboard.writeText($('recOut').value); };
 
 $('bLive').onclick = async () => {
