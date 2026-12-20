@@ -180,6 +180,7 @@
     <button id="bLogCp" style="margin:0 0 8px">คัดลอก Log</button>
     <pre id="log"></pre>
   </div>
+  <div class="mut" style="text-align:center;margin:10px 0 24px">build 20-ธ.ค. ค</div>
 </main>
 
 <script>
@@ -774,6 +775,31 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
   }
 
   let diag = '';
+  const BUILD = 'build 20-ธ.ค. ค';
+  const dec = v => String(v == null ? '' : v).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  function attrsOf(str) { const o = {}; str.replace(/([\w:]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g, (m, k, a, b) => { o[k] = a !== undefined ? a : b; return m; }); return o; }
+  const tagOf = (s, n) => { const m = s.match(new RegExp('<' + n + '\\b([^>]*)>', 'i')); return m ? attrsOf(m[1]) : null; };
+  const innerOf = (s, n) => { const m = s.match(new RegExp('<' + n + '\\b[^>]*>([\\s\\S]*?)<\\/' + n + '>', 'i')); return m ? dec(m[1]) : ''; };
+  function parseXdfLoose(text) {   // สำรอง: อ่านด้วย regex เมื่อ XML ผิดรูปแบบจนอ่านปกติไม่ได้
+    const m = {base: 0, sub: false, defLsb: true, defBits: 8};
+    const b = tagOf(text, 'BASEOFFSET'); if (b) { m.base = num(b.offset) || 0; m.sub = b.subtract === '1'; }
+    const d = tagOf(text, 'DEFAULTS'); if (d) { m.defLsb = d.lsbfirst === '1'; m.defBits = parseInt(d.datasizeinbits) || 8; }
+    const out = [];
+    for (const tb of (text.match(/<XDFTABLE\b[\s\S]*?<\/XDFTABLE>/gi) || [])) {
+      const axes = {};
+      for (const ax of (tb.match(/<XDFAXIS\b[\s\S]*?<\/XDFAXIS>/gi) || [])) {
+        const id = ((tagOf(ax, 'XDFAXIS') || {}).id || '').toLowerCase();
+        const e = tagOf(ax, 'EMBEDDEDDATA'), mt = tagOf(ax, 'MATH'), vr = tagOf(ax, 'VAR');
+        const r = {count: parseInt(innerOf(ax, 'indexcount')) || 0, eq: dec(mt && mt.equation) || 'X', vid: (vr && vr.id) || 'X',
+          dp: parseInt(innerOf(ax, 'decimalpl')), unit: innerOf(ax, 'units'),
+          labels: (ax.match(/<LABEL\b[^>]*>/gi) || []).map(l => { const a = attrsOf(l); return {i: parseInt(a.index), v: parseFloat(a.value)}; })};
+        if (e) r.emb = {addr: num(e.mmedaddress), bits: parseInt(e.mmedelementsizebits) || 0, major: parseInt(e.mmedmajorstridebits) || 0, minor: parseInt(e.mmedminorstridebits) || 0, flags: num(e.mmedtypeflags) || 0};
+        axes[id] = r;
+      }
+      if (axes.z && axes.z.emb) out.push({title: innerOf(tb, 'title').trim() || '(ไม่มีชื่อ)', axes});
+    }
+    return {tables: out, meta: m};
+  }
   function parseXdf(text) {
     const P = t => new DOMParser().parseFromString(t, 'text/xml');
     let doc = P(text);
@@ -781,8 +807,12 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
       // ลองซ่อม: & ที่ไม่ใช่ entity และตัวอักษรควบคุม
       const fixed = text.replace(/&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);)/gi, '&amp;').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '');
       doc = P(fixed);
-      if (doc.getElementsByTagName('parsererror').length)
-        throw new Error('อ่าน XDF ไม่ได้ (XML ผิดรูปแบบ): ' + doc.getElementsByTagName('parsererror')[0].textContent.slice(0, 120));
+      if (doc.getElementsByTagName('parsererror').length) {
+        const r = parseXdfLoose(text);
+        diag = 'XML ผิดรูปแบบ จึงอ่านแบบสำรอง: พบตารางใช้ได้ ' + r.tables.length + ' ตัว';
+        if (!r.tables.length) throw new Error('อ่าน XDF ไม่ได้ ไม่พบตารางในไฟล์ | ต้นไฟล์: ' + JSON.stringify(text.slice(0, 100)));
+        return r;
+      }
     }
     const m = {base: 0, sub: false, defLsb: true, defBits: 8};
     const hdr = doc.getElementsByTagName('XDFHEADER')[0];
@@ -940,7 +970,7 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
     sel.selectedIndex = 0;
   }
   function status() {
-    $('tblFiles').textContent = 'XDF: ' + (tables.length ? tables.length + ' ตาราง' : 'ยังไม่มี') + ' · BIN: ' + (BIN ? (BIN.length / 1024).toFixed(0) + ' KB' : 'ยังไม่มี');
+    $('tblFiles').textContent = BUILD + ' · XDF: ' + (tables.length ? tables.length + ' ตาราง' : 'ยังไม่มี') + ' · BIN: ' + (BIN ? (BIN.length / 1024).toFixed(0) + ' KB' : 'ยังไม่มี');
   }
 
   const b64 = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
