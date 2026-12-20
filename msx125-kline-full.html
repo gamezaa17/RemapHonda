@@ -987,6 +987,9 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
 
   async function decodeText(f) {
     const u = new Uint8Array(await f.arrayBuffer());
+    const h = u.subarray(0, 256);
+    if (h.length > 64 && h.filter(x => x === 0).length > h.length * 0.9)
+      throw new Error('ไฟล์ "' + f.name + '" (' + u.length + ' ไบต์) ขึ้นต้นด้วยข้อมูลศูนย์ล้วน เป็นไฟล์ไบนารี ไม่ใช่ XDF — XDF จริงเป็นข้อความที่ขึ้นต้นด้วย <?xml หรือ <XDFFORMAT น่าจะเลือกผิดไฟล์ หรือไฟล์ถูกเข้ารหัส/ป้องกันไว้');
     if (u[0] === 0xFF && u[1] === 0xFE) return new TextDecoder('utf-16le').decode(u).replace(/^\uFEFF/, '');
     if (u[0] === 0xFE && u[1] === 0xFF) return new TextDecoder('utf-16be').decode(u).replace(/^\uFEFF/, '');
     let z = 0; for (let i = 0; i < Math.min(300, u.length); i++) if (u[i] === 0) z++;
