@@ -51,11 +51,51 @@
   #map table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
   #map td,#map th{padding:2px;text-align:left}
   #map input,#map select{padding:6px;margin:0;font-size:12px;width:100%}
+  #gz{position:fixed;inset:0;background:#0b0c10;color:#fff;z-index:80;overflow:auto;font-variant-numeric:tabular-nums}
+  #gz button{background:#1a1d26;color:#fff;border:1px solid #333;border-radius:10px;padding:10px;margin:0;width:auto;font-weight:600}
+  #gz button.pri{background:var(--red);border-color:var(--red);width:100%}
+  .gzbar{display:flex;gap:8px;align-items:center;padding:10px 12px;position:sticky;top:0;background:#0b0c10;z-index:2}
+  .gzbar b{flex:1;font-size:16px}
+  .gzst{font-size:12px;padding:4px 10px;border-radius:99px;background:#222;color:#aaa}
+  .gzst.ok{background:#12351f;color:#5fe08a}
+  #gzBody{padding:0 12px 24px;max-width:900px;margin:auto}
+  .gzseg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .gzseg button.on{background:#fff!important;color:#000!important}
+  .gzmut{color:#8a8f9c;font-size:12px;margin:8px 0}
+  .gzrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .gzerr{color:#ff6b6b;font-size:13px;min-height:16px;margin-top:6px;word-break:break-word}
+  .gzdials{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .gzdials svg{width:100%;height:auto;display:block}
+  #gzDtcOut{color:#ddd;font-size:14px}
+  #gzDtcOut .dt{background:#14161d;border-radius:10px;padding:8px 10px;margin-top:6px}
+  #gzDtcOut .dt b{color:#ff8a8a;font-size:16px}
+  #gzShift{height:10px;border-radius:99px;background:#1a1d26;margin:6px 0}
+  #gzShift.on{background:#ff2d2d;animation:gzb .25s infinite alternate}
+  @keyframes gzb{to{opacity:.2}}
+  #gzTiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:8px}
+  .gzt{background:#14161d;border-radius:14px;padding:10px}
+  .gzt small{display:block;color:#8a8f9c;font-size:11px}
+  .gzt b{font-size:26px}
+  .gzt em{font-style:normal;color:#8a8f9c;font-size:12px;margin-left:3px}
+  .gzt .gzbr{height:4px;background:#252936;border-radius:9px;margin-top:6px;overflow:hidden}
+  .gzt .gzbr i{display:block;height:100%;width:0;background:#4da3ff}
+  .gztrip{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px;font-size:13px;color:#aaa}
+  .gztrip b{color:#fff}
+  .gzset{margin-top:16px;color:#ccc}
+  .gzset label{display:block;font-size:12px;color:#8a8f9c}
+  .gzset select,.gzset input[type=number]{width:100%;background:#1a1d26;color:#fff;border:1px solid #333;border-radius:8px;padding:8px;margin-top:4px;font:inherit}
+  .gzchk{margin-top:10px;color:#ccc!important;font-size:14px!important}
+  #gzChips button{margin:3px 4px 0 0;padding:6px 10px;font-size:12px;opacity:.5}
+  #gzChips button.on{opacity:1;background:#26406b}
+  #gz.mir #gzHud{transform:scaleY(-1)}
+  @media (max-width:560px){#gz .gzdials{grid-template-columns:1fr}}
+  @media (orientation:landscape) and (max-height:520px){.gzdials{grid-template-columns:1fr 1fr!important}}
   pre{background:#111;color:#9f9;font-size:11px;padding:10px;border-radius:10px;max-height:220px;overflow:auto;white-space:pre-wrap;margin:0}
 </style>
 </head>
 <body>
 <header><b>MSX125 <span>K-Line</span> Diag</b><span><span id="st">ยังไม่เชื่อมต่อ</span><span id="trial"></span> <button id="bOpenLock" style="width:auto;margin:0 0 0 6px;padding:4px 10px;font-size:12px;border-radius:99px">ปลดล็อก</button></span></header>
+<div style="padding:10px 14px 0;max-width:560px;margin:auto"><button class="pri" id="bGauge" style="margin:0">สมาร์ทเกจ — รถยนต์ (OBD2) / มอเตอร์ไซค์</button></div>
 <div id="lock"><div class="box">
   <h3 id="lockTitle">หมดเวลาทดลองใช้</h3>
   <div class="mut">ใส่ชื่อผู้ใช้และรหัสผ่านเพื่อปลดล็อกการใช้งานต่อ</div>
@@ -65,6 +105,50 @@
   <button class="pri" id="bUnlock">ปลดล็อก</button>
   <button id="bLockCancel">ปิด (ทดลองต่อ)</button>
 </div></div>
+<div id="gz" style="display:none">
+  <div class="gzbar">
+    <b>สมาร์ทเกจ</b>
+    <span id="gzSt" class="gzst">ยังไม่เชื่อมต่อ</span>
+    <button id="gzFs" title="เต็มจอ">⛶</button>
+    <button id="gzX">ปิด</button>
+  </div>
+  <div id="gzBody">
+    <div id="gzConn">
+      <div class="gzseg"><button id="gzMCar" class="on">รถยนต์ (OBD2)</button><button id="gzMBike">มอเตอร์ไซค์ (Honda)</button></div>
+      <div id="gzCarBox">
+        <div class="gzmut">ใช้ตัวอ่าน OBD2 ELM327 แบบบลูทูธ เสียบพอร์ต OBD2 ใต้คอนโซล เปิดสวิตช์กุญแจ (ON) หรือสตาร์ทเครื่อง</div>
+        <div class="gzrow"><button id="gzSpp" class="pri">เชื่อมต่อ SPP</button><button id="gzBle" class="pri">เชื่อมต่อ BLE</button></div>
+        <div class="gzmut">SPP: ต้องจับคู่ตัวอ่านใน Bluetooth ของมือถือก่อน (Chrome Android) · BLE: เลือกจากรายการสแกน (Android Chrome / iPhone ใช้แอป Bluefy)</div>
+      </div>
+      <div id="gzBikeBox" style="display:none">
+        <div class="gzmut">มอเตอร์ไซค์ใช้ข้อมูลจากการเชื่อมต่อ ECU ในหน้าหลัก: ปิดหน้านี้ → เชื่อมต่อ (USB / SPP / BLE) → กด "เริ่มข้อมูลสด" แล้วกลับมาที่นี่ ค่าจะขึ้นเอง</div>
+        <button id="gzBikeLive" class="pri">เริ่มข้อมูลสด (หน้าหลัก)</button>
+      </div>
+      <div id="gzErr" class="gzerr"></div>
+    </div>
+    <div id="gzHud">
+      <div class="gzdials"><div id="gzD1"></div><div id="gzD2"></div></div>
+      <div id="gzShift"></div>
+      <div id="gzTiles"></div>
+      <div id="gzDtc" style="display:none">
+        <div class="gzrow"><button id="gzDtcRead">อ่านรหัสเสีย</button><button id="gzDtcClr">ลบรหัสเสีย</button></div>
+        <div id="gzDtcOut" class="gzmut"></div>
+      </div>
+      <div class="gztrip"><span>ระยะทริป <b id="gzTrip">0.0</b> km</span><span>สูงสุด <b id="gzMaxS">0</b></span><span>รอบสูงสุด <b id="gzMaxR">0</b></span><button id="gzReset">รีเซ็ต</button></div>
+    </div>
+    <details class="gzset"><summary>ตั้งค่า</summary>
+      <div class="gzrow">
+        <label>รอบสูงสุดหน้าปัด<select id="gzRmax"><option>6000</option><option>8000</option><option>10000</option><option>12000</option><option>14000</option></select></label>
+        <label>เส้นแดง (rpm)<input id="gzRed" type="number" step="100"></label>
+        <label>ความเร็วสูงสุดหน้าปัด<select id="gzSmax"><option>120</option><option>160</option><option>200</option><option>240</option></select></label>
+        <label>หน่วย<select id="gzUnit"><option value="m">km/h · °C</option><option value="i">mph · °F</option></select></label>
+      </div>
+      <label class="gzchk"><input type="checkbox" id="gzMirror"> โหมดสะท้อน (HUD วางบนแผงหน้าปัด)</label>
+      <div class="gzmut" style="margin-top:8px">ค่าที่จะแสดง (เฉพาะที่รถรองรับ)</div>
+      <div id="gzChips"></div>
+    </details>
+  </div>
+</div>
 <div id="tbl" style="display:none;position:fixed;inset:0;background:#f5f5f7;z-index:90;overflow:auto;padding:12px">
   <div style="display:flex;justify-content:space-between;align-items:center">
     <h3 id="tblTitle" style="margin:0">ตาราง</h3>
@@ -87,6 +171,54 @@
     <div id="tblMsg" class="mut" style="margin:6px 0"></div>
     <div id="tblView" style="overflow:auto"></div>
     <div id="tblLiveInfo" class="mut" style="margin-top:8px"></div>
+  </div>
+  <div class="card" id="edCard" style="display:none">
+    <h3>แก้ค่าในตาราง</h3>
+    <div id="edInfo" class="mut">แตะช่องในตารางเพื่อเลือก</div>
+    <div class="row" style="margin-top:6px">
+      <input id="edVal" inputmode="decimal" placeholder="ค่าใหม่">
+      <button id="edSet" style="margin:4px 0 0">ตั้งค่า</button>
+    </div>
+    <div class="row">
+      <button id="edDn">− ลด 1 ขั้น</button><button id="edUp">+ เพิ่ม 1 ขั้น</button>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <label class="mut">ปรับ % (เช่น 5 หรือ −3)<input id="edPct" inputmode="decimal" value="0"></label>
+      <div></div>
+    </div>
+    <div class="row">
+      <button id="edPctCell">ช่องที่เลือก</button><button id="edPctRow">ทั้งแถว (รอบ)</button>
+      <button id="edPctCol">ทั้งคอลัมน์ (TPS)</button><button id="edPctAll">ทั้งตาราง</button>
+    </div>
+    <div class="row">
+      <button id="edUndo">↶ ย้อนกลับ</button><button id="edReset">คืนค่าเดิมทั้งตารางนี้</button>
+    </div>
+    <div id="edDiff" class="mut" style="margin-top:6px"></div>
+    <button class="pri" id="edSave">บันทึกไฟล์ BIN ที่แก้แล้ว</button>
+    <div class="mut" style="margin-top:6px">ไฟล์ต้นฉบับไม่ถูกแก้ ไฟล์ใหม่ได้ชื่อ _edit.bin · ช่องที่แก้จะมีกรอบส้ม · ก่อนนำไปอัดเข้ากล่อง ตรวจค่าเช็กซัมด้านล่างก่อน</div>
+  </div>
+  <div class="card" id="ckCard" style="display:none">
+    <h3>ค่าเช็กซัม</h3>
+    <div class="mut">ตรวจไม่พบเช็กซัมแบบพื้นฐานในไฟล์ K26-901 ของคุณ (ผลรวม 8/16 บิตทั้งไฟล์ไม่ลงตัว) ถ้ารู้แบบที่ใช้ ตั้งค่าเอง หรือกรอกไบต์เองได้เลย ใช้กับไฟล์ BIN ที่แก้แล้ว (WORK)</div>
+    <div class="row">
+      <label class="mut">แบบ<select id="ckAlg"><option value="sum8">ผลรวม 8 บิต</option><option value="sum16">ผลรวม 16 บิต</option><option value="crc16">CRC16-CCITT</option><option value="crc32">CRC32</option></select></label>
+      <label class="mut">ลำดับไบต์ที่เก็บ<select id="ckEnd"><option value="le">Little-endian</option><option value="be">Big-endian</option></select></label>
+      <label class="mut">เริ่มคำนวณ (hex)<input id="ckS" value="0"></label>
+      <label class="mut">ถึง (ไม่รวม, hex)<input id="ckE"></label>
+      <label class="mut">ที่อยู่เก็บ (hex)<input id="ckA" placeholder="เช่น BFFE"></label>
+      <label class="mut">วิธี<select id="ckM"><option value="comp">ปรับให้ผลรวมรวมค่าเก็บ = เป้าหมาย</option><option value="store">เก็บผลรวม/CRC ตรงๆ</option></select></label>
+      <label class="mut">เป้าหมายผลรวม (hex)<input id="ckT" value="0"></label>
+    </div>
+    <div class="row">
+      <button id="ckCalc">คำนวณ</button><button id="ckWrite">คำนวณแล้วเขียนลงไฟล์</button>
+    </div>
+    <button id="ckDetect">ลองหาว่าไฟล์ต้นฉบับใช้แบบไหน (ตามที่อยู่เก็บ)</button>
+    <div id="ckOut" class="mut" style="margin-top:6px;word-break:break-word"></div>
+    <div class="mut" style="margin-top:10px">กรอกค่าเอง: ที่อยู่ (hex) + ไบต์ (hex ต่อกัน เช่น 12 AB 3F)</div>
+    <div class="row">
+      <input id="ckMA" placeholder="ที่อยู่ hex"><input id="ckMB" placeholder="ไบต์ hex">
+    </div>
+    <button id="ckManual">เขียนค่าที่กรอกเอง</button>
   </div>
 </div>
 <main>
@@ -180,7 +312,7 @@
     <button id="bLogCp" style="margin:0 0 8px">คัดลอก Log</button>
     <pre id="log"></pre>
   </div>
-  <div class="mut" style="text-align:center;margin:10px 0 24px">build 20-ธ.ค. จ</div>
+  <div class="mut" style="text-align:center;margin:10px 0 24px">build 22-ธ.ค. ค</div>
 </main>
 
 <script>
@@ -640,6 +772,7 @@ function showLive(d, o2data, ex) {
   prevRaw = b;
 
   if (typeof tblLive === 'function') tblLive(rpm, tps, val('map', b));
+  if (typeof gaugeFeed === 'function') gaugeFeed({rpm, tps, bat, map: val('map', b), spd: sp !== null ? sp : (boardGps && boardGps.fix ? boardGps.kmh : gpsSpeed)});
   frames++;
   const dt = (performance.now() - t0) / 1000;
   if (dt > 2) { set('vHz', (frames / dt).toFixed(1) + ' Hz'); frames = 0; t0 = performance.now(); }
@@ -775,7 +908,7 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
   }
 
   let diag = '';
-  const BUILD = 'build 20-ธ.ค. จ';
+  const BUILD = 'build 22-ธ.ค. ค';
   const dec = v => String(v == null ? '' : v).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
   function attrsOf(str) { const o = {}; str.replace(/([\w:]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g, (m, k, a, b) => { o[k] = a !== undefined ? a : b; return m; }); return o; }
   const tagOf = (s, n) => { const m = s.match(new RegExp('<' + n + '\\b([^>]*)>', 'i')); return m ? attrsOf(m[1]) : null; };
@@ -921,16 +1054,19 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
   const K26 = {size: 0xC000, rpm: 0x7610, tps: 0x764A, tabs: [
     {title: 'น้ำมัน เกียร์ 1-4 (ms)', addr: 0x767C}, {title: 'น้ำมัน เกียร์ N (ms) — ค่าเหมือนตารางแรกในไฟล์นี้', addr: 0x7C26}],
     ign: [{title: 'ไฟ เกียร์ 1-4 (°)', addr: 0x81D0}, {title: 'ไฟ เกียร์ N (°) — ค่าเหมือนตารางแรกในไฟล์นี้', addr: 0x84A5}]};
-  const rd16 = a => BIN[a] | BIN[a + 1] << 8;
+  let WORK = null, BINNAME = 'K26-901';
+  const W = () => WORK || BIN;
+  const rd16 = a => W()[a] | W()[a + 1] << 8;
   function builtinOk() { return BIN && BIN.length === K26.size && rd16(K26.rpm) === 2913 && rd16(K26.tps) === 0 && rd16(K26.tps + 48) === 743; }
   function renderBuiltin(i) {
     const box = $('tblView'), msg = $('tblMsg');
     const rpm = Array.from({length: 29}, (_, k) => Math.round(rd16(K26.rpm + 2 * k) * 9000 / 32768));
     const tps = Array.from({length: 25}, (_, k) => Math.round(rd16(K26.tps + 2 * k) * 1000 / 1024) / 10);
     const ig = mode === 'ign', a0 = (ig ? K26.ign : K26.tabs)[i].addr, m = [];
-    for (let r = 0; r < 29; r++) { const row = []; for (let c = 0; c < 25; c++) row.push(ig ? (BIN[a0 + r * 25 + c] - 44) * 5 / 14 : rd16(a0 + (r * 25 + c) * 2) / 1000); m.push(row); }
+    for (let r = 0; r < 29; r++) { const row = []; for (let c = 0; c < 25; c++) row.push(ig ? (W()[a0 + r * 25 + c] - 44) * 5 / 14 : rd16(a0 + (r * 25 + c) * 2) / 1000); m.push(row); }
     msg.textContent = 'ตารางตั้งต้น K26-901 · ที่อยู่ 0x' + a0.toString(16).toUpperCase() + (ig ? ' (8 บิต, องศา = (raw−44)×5/14)' : '') + ' · แถว=รอบ คอลัมน์=TPS% · ตรวจเทียบกับ TunerPro ก่อนเชื่อถือ';
     drawGrid(box, tps, rpm, m, ig ? 2 : 3, false, true);
+    markEdits(i, a0, ig);
   }
   function drawGrid(box, xs, ys, m, dp, yIsMap, rpmRows) {
     const rows = m.length, cols = m[0].length;
@@ -953,6 +1089,7 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
   function render() {
     const box = $('tblView'), msg = $('tblMsg'); box.innerHTML = ''; view = null; $('tblLiveInfo').textContent = '';
     const sv = $('tblSel').value;
+    if (!/^b\d+$/.test(sv)) { $('edCard').style.display = 'none'; if (!BIN) $('ckCard').style.display = 'none'; else { $('ckCard').style.display = 'block'; } curTab = null; }
     if (/^b\d+$/.test(sv)) { if (builtinOk()) renderBuiltin(+sv.slice(1)); else msg.textContent = 'ไฟล์ BIN ไม่ตรงกับ K26-901 (ต้องขนาด 48 KB และมีแกนรอบ/TPS ตรงตำแหน่ง)'; return; }
     if (mode === 'ign' && !tables.length) { msg.textContent = 'ยังไม่ได้เลือกไฟล์ BIN (หรือ XDF)'; return; }
     if (!tables.length) { msg.textContent = 'ยังไม่ได้เลือกไฟล์ BIN (หรือ XDF)'; return; }
@@ -1020,7 +1157,7 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
     if (save) store('tbl_xdf', text);
     fillSel(); status(); render();
   }
-  function loadBin(u8, save) { autoCache = undefined; BIN = u8; if (save) store('tbl_bin', b64(u8)); fillSel(); status(); render(); }
+  function loadBin(u8, save, name) { autoCache = undefined; BIN = u8; WORK = new Uint8Array(u8); undoSt.length = 0; if (name) BINNAME = name.replace(/\.[^.]*$/, ''); if (save) { store('tbl_bin', b64(u8)); store('tbl_name', BINNAME); try { localStorage.removeItem('tbl_work'); } catch (e) {} } fillSel(); status(); render(); }
 
   async function decodeText(f) {
     const u = new Uint8Array(await f.arrayBuffer());
@@ -1040,22 +1177,463 @@ $('bStop').onclick = () => { liveOn = false; stopGps(); $('bLive').disabled = fa
     decodeText(f).then(t => { loadXdf(t, true); $('tblDiag').textContent = f.name + ' · ' + diag; })
       .catch(err => { $('tblDiag').textContent = 'ผิดพลาด: ' + err.message; });
   };
-  $('fBin').onchange = e => { const f = e.target.files[0]; if (!f) return; f.arrayBuffer().then(b => loadBin(new Uint8Array(b), true)); };
+  $('fBin').onchange = e => { const f = e.target.files[0]; if (!f) return; f.arrayBuffer().then(b => loadBin(new Uint8Array(b), true, f.name)); };
   $('tblSel').onchange = render; $('tblOff').onchange = render; $('tblTr').onchange = render;
   $('tblClose').onclick = () => { $('tbl').style.display = 'none'; };
-  $('tblClear').onclick = () => { try { localStorage.removeItem('tbl_xdf'); localStorage.removeItem('tbl_bin'); } catch (e) {} tables = []; BIN = null; fillSel(); status(); render(); };
+  $('tblClear').onclick = () => { try { localStorage.removeItem('tbl_xdf'); localStorage.removeItem('tbl_bin'); localStorage.removeItem('tbl_work'); } catch (e) {} tables = []; BIN = null; WORK = null; fillSel(); status(); render(); };
 
   function open(m) {
     if (isLocked()) { showLock(); return; }
     mode = m; $('tblTitle').textContent = m === 'fuel' ? 'ตารางน้ำมัน' : 'ตารางไฟ (จุดระเบิด)';
     $('tbl').style.display = 'block';
     if (!tables.length) { try { const x = localStorage.getItem('tbl_xdf'); if (x) loadXdf(x, false); } catch (e) { $('tblMsg').textContent = e.message; } }
-    if (!BIN) { try { const b = localStorage.getItem('tbl_bin'); if (b) BIN = unb64(b); } catch (e) {} }
+    if (!BIN) { try { const b = localStorage.getItem('tbl_bin'); if (b) { BIN = unb64(b); WORK = new Uint8Array(BIN); BINNAME = localStorage.getItem('tbl_name') || BINNAME; const w = localStorage.getItem('tbl_work'); if (w) { const u = unb64(w); if (u.length === BIN.length) WORK = u; } } } catch (e) {} }
     fillSel(); status(); render();
   }
   $('bFuelTbl').onclick = () => open('fuel');
   $('bIgnTbl').onclick = () => open('ign');
+  /* ===== แก้ค่าตารางตั้งต้น + เช็กซัม ===== */
+  const undoSt = [];
+  let sel = null, curTab = null;     // curTab = {a0, ig}
+  const hx = v => v.toString(16).toUpperCase();
+  const pHex = t => { const x = parseInt(String(t).trim().replace(/^0x/i, ''), 16); return isNaN(x) ? null : x; };
+  const saveWork = () => store('tbl_work', b64(WORK));
+  const cellAddr = (r, c) => curTab.ig ? curTab.a0 + r * 25 + c : curTab.a0 + (r * 25 + c) * 2;
+  const raw2v = a => curTab.ig ? (WORK[a] - 44) * 5 / 14 : (WORK[a] | WORK[a + 1] << 8) / 1000;
+  function v2raw(v) { return curTab.ig ? Math.max(0, Math.min(255, Math.round(v * 14 / 5) + 44)) : Math.max(0, Math.min(65535, Math.round(v * 1000))); }
+  function putRaw(a, rw) { if (curTab.ig) WORK[a] = rw; else { WORK[a] = rw & 255; WORK[a + 1] = rw >> 8; } }
+  const tabBytes = () => curTab.ig ? 725 : 1450;
+  function snap() { undoSt.push({a: curTab.a0, d: WORK.slice(curTab.a0, curTab.a0 + tabBytes())}); if (undoSt.length > 40) undoSt.shift(); }
+  function markEdits(i, a0, ig) {
+    curTab = {a0, ig}; $('edCard').style.display = 'block'; $('ckCard').style.display = 'block';
+    const n = ig ? 1 : 2;
+    $('tblView').querySelectorAll('td[data-r]').forEach(td => {
+      const a = a0 + (+td.dataset.r * 25 + +td.dataset.c) * n;
+      let ch = WORK[a] !== BIN[a]; if (n === 2 && WORK[a + 1] !== BIN[a + 1]) ch = true;
+      if (ch) td.style.outline = '2px solid #ff8c00';
+      if (sel && sel.r === +td.dataset.r && sel.c === +td.dataset.c) td.style.outline = '3px solid #000';
+    });
+    let diff = 0; for (let k = 0; k < BIN.length; k++) if (WORK[k] !== BIN[k]) diff++;
+    $('edDiff').textContent = 'ไบต์ที่ต่างจากต้นฉบับทั้งไฟล์: ' + diff;
+    if (sel) showSel(); else $('edInfo').textContent = 'แตะช่องในตารางเพื่อเลือก';
+  }
+  function showSel() {
+    const a = cellAddr(sel.r, sel.c), v = raw2v(a);
+    $('edInfo').textContent = `เลือก: แถว ${view.ys[sel.r]} rpm · คอลัมน์ TPS ${fmtAx(view.xs[sel.c])}% · ที่อยู่ 0x${hx(a)} · ค่า ${v.toFixed(curTab.ig ? 2 : 3)} ${curTab.ig ? '°' : 'ms'}`;
+    $('edVal').value = v.toFixed(curTab.ig ? 2 : 3);
+  }
+  $('tblView').addEventListener('click', e => {
+    const td = e.target.closest('td[data-r]'); if (!td || !curTab || !/^b\d+$/.test($('tblSel').value)) return;
+    sel = {r: +td.dataset.r, c: +td.dataset.c}; render();
+  });
+  const step = () => curTab.ig ? 5 / 14 : 0.01;
+  function applyCells(list, fn) {          // list = [[r,c]…], fn(oldValue)→newValue
+    if (!list.length) return;
+    snap();
+    for (const [r, c] of list) { const a = cellAddr(r, c); putRaw(a, v2raw(fn(raw2v(a)))); }
+    saveWork(); render();
+  }
+  const needSel = () => { if (!sel) { $('edInfo').textContent = 'เลือกช่องในตารางก่อน'; return true; } return false; };
+  $('edSet').onclick = () => { if (needSel()) return; const v = parseFloat($('edVal').value); if (isNaN(v)) return; applyCells([[sel.r, sel.c]], () => v); };
+  $('edUp').onclick = () => { if (needSel()) return; applyCells([[sel.r, sel.c]], v => v + step()); };
+  $('edDn').onclick = () => { if (needSel()) return; applyCells([[sel.r, sel.c]], v => v - step()); };
+  const pct = () => { const p = parseFloat($('edPct').value.replace('−', '-')); return isNaN(p) ? null : 1 + p / 100; };
+  const rng = n => Array.from({length: n}, (_, i) => i);
+  $('edPctCell').onclick = () => { const k = pct(); if (k === null || needSel()) return; applyCells([[sel.r, sel.c]], v => v * k); };
+  $('edPctRow').onclick = () => { const k = pct(); if (k === null || needSel()) return; applyCells(rng(25).map(c => [sel.r, c]), v => v * k); };
+  $('edPctCol').onclick = () => { const k = pct(); if (k === null || needSel()) return; applyCells(rng(29).map(r => [r, sel.c]), v => v * k); };
+  $('edPctAll').onclick = () => { const k = pct(); if (k === null || !curTab) return; applyCells(rng(29).flatMap(r => rng(25).map(c => [r, c])), v => v * k); };
+  $('edUndo').onclick = () => { const u = undoSt.pop(); if (!u) return; WORK.set(u.d, u.a); saveWork(); render(); };
+  $('edReset').onclick = () => { if (!curTab) return; snap(); WORK.set(BIN.slice(curTab.a0, curTab.a0 + tabBytes()), curTab.a0); saveWork(); render(); };
+  $('edSave').onclick = () => {
+    if (!WORK) return;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([WORK], {type: 'application/octet-stream'}));
+    a.download = BINNAME.replace(/[^\w.\- ]/g, '') + '_edit.bin'; document.body.appendChild(a); a.click(); a.remove();
+  };
+
+  // ---- เช็กซัม ----
+  const crc16 = (d, s, e, init = 0xFFFF) => { let c = init; for (let i = s; i < e; i++) { c ^= d[i] << 8; for (let k = 0; k < 8; k++) c = c & 0x8000 ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; } return c; };
+  const crc32 = (d, s, e) => { let c = 0xFFFFFFFF; for (let i = s; i < e; i++) { c ^= d[i]; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xEDB88320 : c >>> 1; } return (c ^ 0xFFFFFFFF) >>> 0; };
+  const NB = {sum8: 1, sum16: 2, crc16: 2, crc32: 4};
+  // คืนค่าที่ควรเก็บ (ตัวเลข) โดยมองไบต์ที่เก็บเป็นศูนย์ถ้าอยู่ในช่วง
+  function ckValue(D, alg, s, e, a, mth, target, le) {
+    const n = NB[alg], d = D.slice(0, D.length);
+    for (let i = 0; i < n; i++) if (a + i < d.length) d[a + i] = 0;
+    if (alg === 'crc16') return crc16(d, s, e);
+    if (alg === 'crc32') return crc32(d, s, e);
+    let sum = 0;
+    if (alg === 'sum8') for (let i = s; i < e; i++) sum += d[i];
+    else for (let i = s; i + 1 < e; i += 2) sum += le ? d[i] | d[i + 1] << 8 : d[i] << 8 | d[i + 1];
+    const mod = alg === 'sum8' ? 256 : 65536;
+    sum %= mod;
+    return mth === 'store' ? sum : ((target - sum) % mod + mod) % mod;
+  }
+  const ckCfg = () => {
+    const alg = $('ckAlg').value, le = $('ckEnd').value === 'le';
+    return {alg, le, s: pHex($('ckS').value), e: pHex($('ckE').value), a: pHex($('ckA').value), mth: $('ckM').value, t: pHex($('ckT').value) || 0};
+  };
+  const bytesOf = (v, n, le) => { const o = []; for (let i = 0; i < n; i++) o.push((v >>> (8 * i)) & 255); return le ? o : o.reverse(); };
+  const readStored = (D, a, n, le) => { let v = 0; for (let i = 0; i < n; i++) { const b = D[a + (le ? i : n - 1 - i)]; v += b * Math.pow(2, 8 * i); } return v; };
+  function ckPrep() {
+    const c = ckCfg(); if (!WORK) return null;
+    if (c.e === null) c.e = WORK.length;
+    if (c.s === null || c.a === null || c.s >= c.e || c.e > WORK.length || c.a + NB[c.alg] > WORK.length) { $('ckOut').textContent = 'ที่อยู่หรือช่วงไม่ถูกต้อง (ต้องอยู่ในไฟล์ ' + WORK.length.toString(16).toUpperCase() + ' ไบต์)'; return null; }
+    return c;
+  }
+  const fmtv = (v, n) => '0x' + hx(v).padStart(n * 2, '0');
+  $('ckCalc').onclick = () => {
+    const c = ckPrep(); if (!c) return; const n = NB[c.alg];
+    const v = ckValue(WORK, c.alg, c.s, c.e, c.a, c.mth, c.t, c.le), cur = readStored(WORK, c.a, n, c.le);
+    $('ckOut').textContent = `ค่าที่ควรเก็บ ${fmtv(v, n)} · ค่าที่เก็บอยู่ตอนนี้ ${fmtv(cur, n)} → ${v === cur ? 'ตรงกัน' : 'ไม่ตรง'}`;
+  };
+  $('ckWrite').onclick = () => {
+    const c = ckPrep(); if (!c) return; const n = NB[c.alg];
+    const v = ckValue(WORK, c.alg, c.s, c.e, c.a, c.mth, c.t, c.le);
+    WORK.set(bytesOf(v, n, c.le), c.a); saveWork(); render();
+    $('ckOut').textContent = `เขียน ${fmtv(v, n)} ที่ 0x${hx(c.a)} แล้ว (ลงในไฟล์ที่แก้ ไม่แตะต้นฉบับ)`;
+  };
+  $('ckDetect').onclick = () => {
+    if (!BIN) return; const a = pHex($('ckA').value), res = [];
+    if (a === null) { $('ckOut').textContent = 'ใส่ "ที่อยู่เก็บ" ก่อน แล้วระบบจะลองแบบต่างๆ กับไฟล์ต้นฉบับ'; return; }
+    const N = BIN.length;
+    for (const alg of Object.keys(NB)) for (const le of [true, false]) for (const mth of ['comp', 'store']) {
+      const n = NB[alg]; if (a + n > N) continue;
+      const stored = readStored(BIN, a, n, le);
+      for (const [s, e] of [[0, a], [0, N], [a + n, N], [0, a + n]]) {
+        if (s >= e) continue;
+        for (const t of (mth === 'comp' ? [0, 0xFF, 0xFFFF] : [0])) {
+          if (alg.startsWith('crc') && mth === 'comp') continue;
+          if (ckValue(BIN, alg, s, e, a, mth, t, le) === stored) res.push(`${alg} ${le ? 'LE' : 'BE'} ${mth === 'comp' ? 'เป้าหมาย ' + t.toString(16) : 'เก็บตรง'} ช่วง ${hx(s)}–${hx(e)}`);
+        }
+      }
+    }
+    $('ckOut').textContent = res.length ? 'ตรงกับต้นฉบับ: ' + res.slice(0, 8).join(' | ') + (res.length > 8 ? ' …' : '') : 'ไม่พบแบบที่ตรงกับค่าที่เก็บไว้ ณ ที่อยู่นี้ (ลองที่อยู่อื่น หรือกรอกค่าเอง)';
+  };
+  $('ckManual').onclick = () => {
+    const a = pHex($('ckMA').value), hs = $('ckMB').value.replace(/[^0-9a-fA-F]/g, '');
+    if (!WORK || a === null || hs.length < 2 || hs.length % 2) { $('ckOut').textContent = 'กรอกที่อยู่ hex และไบต์ hex ให้ครบคู่'; return; }
+    const b = []; for (let i = 0; i < hs.length; i += 2) b.push(parseInt(hs.substr(i, 2), 16));
+    if (a + b.length > WORK.length) { $('ckOut').textContent = 'เกินขนาดไฟล์'; return; }
+    WORK.set(b, a); saveWork();
+    $('ckOut').textContent = 'เขียน ' + b.length + ' ไบต์ที่ 0x' + hx(a) + ' แล้ว'; render();
+  };
+  $('ckE').value = '';
+
   window.tblApi = {loadXdf, loadBin, open, render};   // สำหรับทดสอบ
+})();
+</script>
+<script>
+/* ================= สมาร์ทเกจ: รถยนต์ผ่าน OBD2 (ELM327 SPP/BLE) + มอเตอร์ไซค์ (ข้อมูลสด Honda) ================= */
+(function () {
+  const $ = id => document.getElementById(id);
+  const CAT = [
+    {k: 'rpm', n: 'รอบเครื่อง', u: 'rpm', pid: '010C', len: 2, f: b => (b[0] * 256 + b[1]) / 4, d: 0, max: 8000, fast: 1, bike: 1, hide: 1},
+    {k: 'spd', n: 'ความเร็ว', u: 'km/h', pid: '010D', len: 1, f: b => b[0], d: 0, max: 200, fast: 1, bike: 1, hide: 1},
+    {k: 'ect', n: 'น้ำหล่อเย็น', u: '°C', pid: '0105', len: 1, f: b => b[0] - 40, d: 0, min: 40, max: 120, t: 1},
+    {k: 'load', n: 'โหลดเครื่อง', u: '%', pid: '0104', len: 1, f: b => b[0] * 100 / 255, d: 0, max: 100},
+    {k: 'tps', n: 'ปีกผีเสื้อ', u: '%', pid: '0111', len: 1, f: b => b[0] * 100 / 255, d: 0, max: 100, bike: 1},
+    {k: 'map', n: 'MAP', u: 'kPa', pid: '010B', len: 1, f: b => b[0], d: 0, max: 255, bike: 1},
+    {k: 'iat', n: 'อากาศเข้า', u: '°C', pid: '010F', len: 1, f: b => b[0] - 40, d: 0, min: 0, max: 80, t: 1},
+    {k: 'bat', n: 'แบตเตอรี่', u: 'V', pid: '0142', len: 2, f: b => (b[0] * 256 + b[1]) / 1000, d: 1, min: 10, max: 16, bike: 1},
+    {k: 'fuel', n: 'ระดับน้ำมัน', u: '%', pid: '012F', len: 1, f: b => b[0] * 100 / 255, d: 0, max: 100},
+    {k: 'oil', n: 'อุณหภูมิน้ำมันเครื่อง', u: '°C', pid: '015C', len: 1, f: b => b[0] - 40, d: 0, min: 40, max: 150, t: 1},
+    {k: 'maf', n: 'MAF', u: 'g/s', pid: '0110', len: 2, f: b => (b[0] * 256 + b[1]) / 100, d: 1, max: 200},
+    {k: 'ign', n: 'องศาไฟ', u: '°', pid: '010E', len: 1, f: b => b[0] / 2 - 64, d: 1, min: -10, max: 60},
+    {k: 'stft', n: 'Fuel trim สั้น', u: '%', pid: '0106', len: 1, f: b => b[0] * 100 / 128 - 100, d: 1, min: -25, max: 25},
+    {k: 'ltft', n: 'Fuel trim ยาว', u: '%', pid: '0107', len: 1, f: b => b[0] * 100 / 128 - 100, d: 1, min: -25, max: 25},
+    {k: 'o2', n: 'O2 B1S1', u: 'V', pid: '0114', len: 1, f: b => b[0] / 200, d: 2, max: 1},
+    {k: 'baro', n: 'ความกดอากาศ', u: 'kPa', pid: '0133', len: 1, f: b => b[0], d: 0, max: 130},
+    {k: 'fr', n: 'อัตราสิ้นเปลือง', u: 'L/h', pid: '015E', len: 2, f: b => (b[0] * 256 + b[1]) / 20, d: 1, max: 40}
+  ];
+  const BY = {}; CAT.forEach(c => BY[c.k] = c);
+  const DEF_SEL = ['ect', 'load', 'tps', 'bat', 'iat', 'fuel', 'map'];
+  let cfg = {rmax: 8000, red: 6800, smax: 200, unit: 'm', mir: false, sel: DEF_SEL};
+  try { Object.assign(cfg, JSON.parse(localStorage.getItem('gz_cfg') || '{}')); } catch (e) {}
+  const saveCfg = () => { try { localStorage.setItem('gz_cfg', JSON.stringify(cfg)); } catch (e) {} };
+
+  let mode = 'car', V = {}, supported = null, E = null, buf = '', waiter = null, running = false, dirty = false;
+  let trip = 0, maxS = 0, maxR = 0, lastS = 0, wake = null, dec = new TextDecoder();
+  const setSt = (t, ok) => { $('gzSt').textContent = t; $('gzSt').className = 'gzst' + (ok ? ' ok' : ''); };
+  const err = m => { $('gzErr').textContent = m || ''; };
+
+  /* ---------- ตัวอ่าน ELM327 ---------- */
+  function onData(u8) {
+    buf += dec.decode(u8, {stream: true});
+    if (buf.includes('>')) { const r = buf; buf = ''; if (waiter) { const w = waiter; waiter = null; w(r); } }
+  }
+  let chain = Promise.resolve();
+  function cmd(c, to) { const p = chain.then(() => cmdRaw(c, to)); chain = p.catch(() => {}); return p; }
+  function cmdRaw(c, to) {
+    return new Promise(res => {
+      buf = '';
+      const tm = setTimeout(() => { waiter = null; res(null); }, to || 2000);
+      waiter = r => { clearTimeout(tm); res(r.replace(/>/g, '').split(/[\r\n]+/).map(s => s.trim()).filter(Boolean)); };
+      E.write(new TextEncoder().encode(c + '\r')).catch(() => { clearTimeout(tm); waiter = null; res(null); });
+    });
+  }
+  async function query(pid, to) {
+    const lines = await cmd(pid, to || 1500);
+    if (!lines) return undefined;                      // ไม่ตอบ (หมดเวลา)
+    const want = '41' + pid.slice(2);
+    for (const ln of lines) {
+      const s = ln.replace(/\s/g, '').toUpperCase();
+      if (s.startsWith(want)) { const o = []; for (let i = want.length; i + 1 < s.length; i += 2) o.push(parseInt(s.substr(i, 2), 16)); return o; }
+    }
+    return null;                                       // ตอบแต่ไม่มีข้อมูล (NO DATA ฯลฯ)
+  }
+  async function detect() {
+    const out = new Set();
+    for (const base of ['00', '20', '40', '60']) {
+      const b = await query('01' + base, base === '00' ? 10000 : 3000);
+      if (!b || b.length < 4) { if (base === '00') return null; break; }
+      const bs = parseInt(base, 16);
+      for (let i = 0; i < 32; i++) if (b[i >> 3] & (0x80 >> (i & 7))) out.add(((bs + i + 1).toString(16).toUpperCase().padStart(2, '0')));
+      if (!(b[3] & 1)) break;
+    }
+    return out;
+  }
+  async function elmInit() {
+    setSt('กำลังตั้งค่า ELM327…');
+    await cmd('ATZ', 3500);
+    for (const c of ['ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATAT1', 'ATSP0']) await cmd(c, 1500);
+    setSt('กำลังค้นหาโปรโตคอล ECU… (กุญแจต้อง ON)');
+    const s = await detect();
+    if (!s) throw new Error('ต่อ ECU ไม่ได้ — ตรวจว่าเสียบพอร์ต OBD2 แน่น เปิดกุญแจ ON และรถรองรับ OBD2 (รถมอเตอร์ไซค์ส่วนมากไม่รองรับ ใช้โหมดมอเตอร์ไซค์แทน)');
+    supported = s;
+  }
+  const have = c => c.pid && supported && supported.has(c.pid.slice(2));
+
+  /* ---------- ตัวส่ง SPP / BLE ---------- */
+  const SPP_UUID = '00001101-0000-1000-8000-00805f9b34fb';
+  async function openSpp() {
+    if (!navigator.serial) throw new Error('เบราว์เซอร์นี้ไม่รองรับ Web Serial (ใช้ Chrome บน Android)');
+    const port = await navigator.serial.requestPort({filters: [{bluetoothServiceClassId: SPP_UUID}], allowedBluetoothServiceClassIds: [SPP_UUID]});
+    await port.open({baudRate: 38400});
+    const w = port.writable.getWriter(), r = port.readable.getReader();
+    (async () => { try { for (;;) { const {value, done} = await r.read(); if (done) break; if (value) onData(value); } } catch (e) {} lost('SPP หลุด'); })();
+    E = {write: b => w.write(b), async close() { try { await r.cancel(); r.releaseLock(); w.releaseLock(); await port.close(); } catch (e) {} }};
+  }
+  const BLE_SVC = [0xFFF0, 0xFFE0, 0x18F0, 0xAE00, 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '6e400001-b5a3-f393-e0a9-e50e24dcca9e', '49535343-fe7d-4ae5-8fa9-9fafd205e455'];
+  async function openBle() {
+    if (!navigator.bluetooth) throw new Error('เบราว์เซอร์นี้ไม่รองรับ Web Bluetooth (Android: Chrome · iPhone: แอป Bluefy)');
+    const dev = await navigator.bluetooth.requestDevice({acceptAllDevices: true, optionalServices: BLE_SVC});
+    dev.addEventListener('gattserverdisconnected', () => lost('BLE หลุด'));
+    const srv = await dev.gatt.connect();
+    let wr = null, nf = null;
+    for (const s of await srv.getPrimaryServices()) {
+      let cs = []; try { cs = await s.getCharacteristics(); } catch (e) {}
+      const n = cs.find(c => c.properties.notify || c.properties.indicate), w = cs.find(c => c.properties.write || c.properties.writeWithoutResponse);
+      if (n && w) { nf = n; wr = w; break; }
+    }
+    if (!nf || !wr) throw new Error('ไม่พบช่องสื่อสารของ ELM327 บนอุปกรณ์นี้ (เลือกอุปกรณ์ผิด หรือเป็นรุ่นที่ไม่รองรับ)');
+    nf.addEventListener('characteristicvaluechanged', e => onData(new Uint8Array(e.target.value.buffer, e.target.value.byteOffset, e.target.value.byteLength)));
+    await nf.startNotifications();
+    E = {
+      async write(b) { for (let o = 0; o < b.length; o += 20) { const p = b.slice(o, o + 20); if (wr.properties.writeWithoutResponse && wr.writeValueWithoutResponse) await wr.writeValueWithoutResponse(p); else await wr.writeValue(p); } },
+      async close() { try { dev.gatt.disconnect(); } catch (e) {} }
+    };
+  }
+  function lost(m) { if (running) { running = false; setSt(m, false); } E = null; }
+
+  async function connect(kind) {
+    if (isLocked()) { showLock(); return; }
+    err(''); V = {}; supported = null;
+    try {
+      setSt('กำลังเชื่อมต่อ…');
+      await (kind === 'spp' ? openSpp() : openBle());
+      await elmInit();
+      buildTiles(); start();
+    } catch (e) {
+      err(e.message || String(e)); setSt('ยังไม่เชื่อมต่อ');
+      if (E) { try { await E.close(); } catch (x) {} E = null; }
+    }
+  }
+
+  async function start() {
+    running = true; setSt('เชื่อมต่อแล้ว · ' + supported.size + ' PID', true);
+    $('gzConn').style.display = 'none';
+    let slow = 0, fails = 0;
+    while (running && E) {
+      const act = cfg.sel.filter(k => BY[k] && have(BY[k]));
+      const list = ['rpm', 'spd'].filter(k => have(BY[k]));
+      if (act.length) list.push(act[slow++ % act.length]);
+      for (const k of list) {
+        const c = BY[k], b = await query(c.pid);
+        if (!running) break;
+        if (b && b.length >= c.len) { V[k] = c.f(b); fails = 0; dirty = true; }
+        else if (b === undefined && ++fails >= 6) { lost('ตัวอ่านไม่ตอบสนอง'); break; }
+      }
+    }
+    $('gzConn').style.display = '';
+  }
+  async function stop() { running = false; if (E) { try { await E.close(); } catch (e) {} E = null; } setSt('ยังไม่เชื่อมต่อ'); }
+
+  /* ---------- หน้าปัด ---------- */
+  const P = (cx, cy, r, a) => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)];
+  const arc = (r, a0, a1, w, col) => { const [x0, y0] = P(100, 100, r, a0), [x1, y1] = P(100, 100, r, a1); return `<path d="M${x0} ${y0} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="butt"/>`; };
+  function dial(el, o) {
+    let s = `<svg viewBox="0 0 200 170">` + arc(80, 135, 405, 10, '#1d2029');
+    if (o.red != null && o.red < o.max) s += arc(80, 135 + 270 * o.red / o.max, 405, 10, '#d71920');
+    const step = o.step;
+    for (let v = 0; v <= o.max + 0.01; v += step) {
+      const a = 135 + 270 * v / o.max, [x0, y0] = P(100, 100, 66, a), [x1, y1] = P(100, 100, 74, a), [tx, ty] = P(100, 100, 55, a);
+      s += `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="#778" stroke-width="2"/><text x="${tx}" y="${ty + 3}" fill="#9aa" font-size="9" text-anchor="middle">${o.lab ? o.lab(v) : v}</text>`;
+    }
+    s += `<g class="nd"><line x1="0" y1="0" x2="72" y2="0" stroke="#ff4d4d" stroke-width="3" stroke-linecap="round" transform="translate(100 100)"/></g>
+      <circle cx="100" cy="100" r="6" fill="#ff4d4d"/>
+      <text class="vv" x="100" y="138" fill="#fff" font-size="28" font-weight="700" text-anchor="middle">—</text>
+      <text x="100" y="156" fill="#8a8f9c" font-size="11" text-anchor="middle">${o.name} (${o.unit})</text></svg>`;
+    el.innerHTML = s;
+    const nd = el.querySelector('.nd'), vv = el.querySelector('.vv');
+    return {set(v) {
+      if (v == null || isNaN(v)) { vv.textContent = '—'; return; }
+      const a = 135 + 270 * Math.max(0, Math.min(1, v / o.max));
+      nd.setAttribute('transform', `rotate(${a} 100 100)`);
+      nd.firstElementChild.setAttribute('transform', 'translate(100 100)');
+      vv.textContent = Math.round(v).toLocaleString();
+    }};
+  }
+  let D1, D2;
+  const mph = cfg => cfg.unit === 'i';
+  const toU = (c, v) => v == null ? null : (c.t && mph(cfg) ? v * 9 / 5 + 32 : v);
+  const uLab = c => c.t ? (mph(cfg) ? '°F' : '°C') : c.u;
+  function buildDials() {
+    D1 = dial($('gzD1'), {name: 'รอบเครื่อง', unit: 'x1000 rpm', max: cfg.rmax, red: cfg.red, step: 1000, lab: v => (v / 1000)});
+    D2 = dial($('gzD2'), {name: 'ความเร็ว', unit: mph(cfg) ? 'mph' : 'km/h', max: cfg.smax, step: cfg.smax / 10 > 20 ? 20 : (cfg.smax / 10), lab: v => Math.round(v)});
+  }
+  function buildTiles() {
+    const el = $('gzTiles'); el.innerHTML = '';
+    cfg.sel.forEach(k => {
+      const c = BY[k]; if (!c) return;
+      if (mode === 'car' && supported && !have(c)) return;
+      if (mode === 'bike' && !c.bike) return;
+      const d = document.createElement('div'); d.className = 'gzt'; d.id = 'gzt_' + k;
+      d.innerHTML = `<small>${c.n}</small><b>—</b><em>${uLab(c)}</em><div class="gzbr"><i></i></div>`;
+      el.appendChild(d);
+    });
+  }
+  function buildChips() {
+    const el = $('gzChips'); el.innerHTML = '';
+    CAT.filter(c => !c.hide && (mode === 'car' || c.bike)).forEach(c => {
+      const b = document.createElement('button'); b.textContent = c.n; b.className = cfg.sel.includes(c.k) ? 'on' : '';
+      b.onclick = () => { const i = cfg.sel.indexOf(c.k); if (i < 0) cfg.sel.push(c.k); else cfg.sel.splice(i, 1); saveCfg(); b.className = cfg.sel.includes(c.k) ? 'on' : ''; buildTiles(); dirty = true; };
+      el.appendChild(b);
+    });
+  }
+
+  function frame() {
+    requestAnimationFrame(frame);
+    if (!dirty || $('gz').style.display === 'none') return;
+    dirty = false;
+    const rpm = V.rpm, spd = V.spd;
+    const sU = spd == null ? null : (mph(cfg) ? spd * 0.621371 : spd);
+    D1.set(rpm); D2.set(sU);
+    $('gzShift').className = rpm != null && rpm >= cfg.red ? 'on' : '';
+    const now = performance.now();
+    if (spd != null) { if (lastS) trip += spd * (now - lastS) / 3.6e6; lastS = now; if (sU > maxS) maxS = sU; }
+    if (rpm != null && rpm > maxR) maxR = rpm;
+    $('gzTrip').textContent = (mph(cfg) ? trip * 0.621371 : trip).toFixed(1);
+    $('gzMaxS').textContent = Math.round(maxS); $('gzMaxR').textContent = Math.round(maxR);
+    cfg.sel.forEach(k => {
+      const d = $('gzt_' + k), c = BY[k], v = V[k]; if (!d) return;
+      const u = toU(c, v);
+      d.querySelector('b').textContent = u == null ? '—' : u.toFixed(c.d);
+      const lo = c.min || 0, hi = c.t && mph(cfg) ? c.max * 9 / 5 + 32 : c.max, l0 = c.t && mph(cfg) ? lo * 9 / 5 + 32 : lo;
+      d.querySelector('i').style.width = u == null ? '0' : Math.max(0, Math.min(100, (u - l0) / (hi - l0) * 100)) + '%';
+    });
+  }
+
+  /* ---------- ควบคุมหน้าจอ ---------- */
+  function setMode(m) {
+    mode = m; V = {};
+    $('gzMCar').className = m === 'car' ? 'on' : ''; $('gzMBike').className = m === 'bike' ? 'on' : '';
+    $('gzCarBox').style.display = m === 'car' ? '' : 'none'; $('gzBikeBox').style.display = m === 'bike' ? '' : 'none';
+    err('');
+    if (m === 'bike') { if (running) stop(); setSt('รอข้อมูลจากหน้าข้อมูลสด'); $('gzConn').style.display = ''; }
+    else if (!running) setSt('ยังไม่เชื่อมต่อ');
+    buildChips(); buildTiles(); dirty = true;
+  }
+  async function openGz() {
+    if (isLocked()) { showLock(); return; }
+    $('gz').style.display = 'block';
+    try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+    dirty = true;
+  }
+  function closeGz() { $('gz').style.display = 'none'; try { if (wake) wake.release(); } catch (e) {} wake = null; }
+  $('bGauge').onclick = openGz; $('gzX').onclick = closeGz;
+  $('gzFs').onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : $('gz').requestFullscreen(); } catch (e) {} };
+  $('gzMCar').onclick = () => setMode('car'); $('gzMBike').onclick = () => setMode('bike');
+  $('gzSpp').onclick = () => connect('spp'); $('gzBle').onclick = () => connect('ble');
+  $('gzBikeLive').onclick = () => { const b = document.getElementById('bLive'); if (b) { closeGz(); b.click(); } };
+  $('gzReset').onclick = () => { trip = 0; maxS = 0; maxR = 0; lastS = 0; dirty = true; };
+  const bindSel = (id, key, num) => { const e = $(id); e.value = cfg[key]; e.onchange = () => { cfg[key] = num ? +e.value : e.value; saveCfg(); buildDials(); buildTiles(); dirty = true; }; };
+  bindSel('gzRmax', 'rmax', 1); bindSel('gzRed', 'red', 1); bindSel('gzSmax', 'smax', 1); bindSel('gzUnit', 'unit', 0);
+  $('gzMirror').checked = cfg.mir; $('gz').classList.toggle('mir', cfg.mir);
+  $('gzMirror').onchange = e => { cfg.mir = e.target.checked; $('gz').classList.toggle('mir', cfg.mir); saveCfg(); };
+  document.addEventListener('visibilitychange', async () => { if (document.visibilityState === 'visible' && $('gz').style.display !== 'none') { try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) {} } });
+
+
+  /* ---------- รหัสเสีย (OBD2 โหมด 03 / 07 / 0A / 04) ---------- */
+  const DTC_TH = {P0100: 'วงจร MAF ผิดปกติ', P0101: 'MAF อยู่นอกช่วง', P0102: 'MAF สัญญาณต่ำ', P0103: 'MAF สัญญาณสูง', P0105: 'วงจร MAP ผิดปกติ', P0106: 'MAP อยู่นอกช่วง', P0107: 'MAP สัญญาณต่ำ', P0108: 'MAP สัญญาณสูง', P0110: 'วงจรอุณหภูมิอากาศเข้า', P0112: 'IAT สัญญาณต่ำ', P0113: 'IAT สัญญาณสูง', P0115: 'วงจรอุณหภูมิน้ำหล่อเย็น', P0117: 'ECT สัญญาณต่ำ', P0118: 'ECT สัญญาณสูง', P0120: 'วงจร TPS ผิดปกติ', P0121: 'TPS อยู่นอกช่วง', P0122: 'TPS สัญญาณต่ำ', P0123: 'TPS สัญญาณสูง', P0125: 'เครื่องร้อนช้า (เทอร์โมสตัท?)', P0128: 'อุณหภูมิเครื่องต่ำกว่าเทอร์โมสตัท', P0130: 'วงจร O2 B1S1', P0131: 'O2 B1S1 แรงดันต่ำ', P0132: 'O2 B1S1 แรงดันสูง', P0133: 'O2 B1S1 ตอบสนองช้า', P0135: 'ฮีตเตอร์ O2 B1S1', P0136: 'วงจร O2 B1S2', P0141: 'ฮีตเตอร์ O2 B1S2', P0171: 'ส่วนผสมบางเกิน (B1)', P0172: 'ส่วนผสมหนาเกิน (B1)', P0174: 'ส่วนผสมบางเกิน (B2)', P0175: 'ส่วนผสมหนาเกิน (B2)', P0201: 'หัวฉีดสูบ 1', P0202: 'หัวฉีดสูบ 2', P0203: 'หัวฉีดสูบ 3', P0204: 'หัวฉีดสูบ 4', P0300: 'ไฟแตกเครื่องสั่นหลายสูบ', P0301: 'ไฟแตกสูบ 1', P0302: 'ไฟแตกสูบ 2', P0303: 'ไฟแตกสูบ 3', P0304: 'ไฟแตกสูบ 4', P0335: 'เซนเซอร์เพลาข้อเหวี่ยง', P0340: 'เซนเซอร์เพลาลูกเบี้ยว', P0351: 'คอยล์จุดระเบิด A', P0352: 'คอยล์จุดระเบิด B', P0420: 'ประสิทธิภาพแคทต่ำ (B1)', P0430: 'ประสิทธิภาพแคทต่ำ (B2)', P0440: 'ระบบ EVAP ผิดปกติ', P0442: 'EVAP รั่วเล็กน้อย', P0455: 'EVAP รั่วมาก', P0500: 'เซนเซอร์ความเร็วรถ', P0505: 'ระบบควบคุมรอบเดินเบา', P0506: 'รอบเดินเบาต่ำ', P0507: 'รอบเดินเบาสูง', P0562: 'แรงดันระบบไฟต่ำ', P0563: 'แรงดันระบบไฟสูง', P0600: 'การสื่อสาร ECU', P0700: 'ระบบเกียร์ออโต้', U0100: 'ขาดการสื่อสารกับ ECM'};
+  function dtcOf(h) {
+    const n = parseInt(h.slice(0, 4), 16); if (!n) return null;
+    return 'PCBU'[n >> 14] + ((n >> 12) & 3) + h.slice(1, 4).toUpperCase();
+  }
+  function parseDtc(lines, mode) {
+    const tag = (mode + 0x40).toString(16).toUpperCase().padStart(2, '0'), out = new Set(), rows = [];
+    let cur = null;
+    for (let ln of lines) {                                   // รวมเฟรมต่อกัน "0:" "1:" ของ CAN
+      ln = ln.replace(/\s/g, '').toUpperCase();
+      const m = ln.match(/^([0-9A-F]):(.*)$/);
+      if (m) { if (cur !== null) cur += m[2]; else cur = m[2]; continue; }
+      if (cur !== null) { rows.push(cur); cur = null; }
+      if (/^[0-9A-F]{3}$/.test(ln)) continue;                 // บรรทัดบอกความยาว
+      rows.push(ln);
+    }
+    if (cur !== null) rows.push(cur);
+    for (const r of rows) {
+      if (!r.startsWith(tag)) continue;
+      let h = r.slice(2);
+      if (h.length % 4 === 2) h = h.slice(2);                 // CAN: ไบต์จำนวนรหัส
+      for (let i = 0; i + 4 <= h.length; i += 4) { const c = dtcOf(h.substr(i, 4)); if (c) out.add(c); }
+    }
+    return [...out];
+  }
+  const dtcLine = c => `<div class="dt"><b>${c}</b> ${DTC_TH[c] || '<span style="color:#8a8f9c">ค้นหารหัสนี้ตามยี่ห้อรถ</span>'}</div>`;
+  async function readDtc() {
+    const out = $('gzDtcOut'); if (!E) { out.textContent = 'ยังไม่ได้เชื่อมต่อ'; return; }
+    out.textContent = 'กำลังอ่าน…';
+    const st = await query('0101', 3000);
+    let h = '';
+    if (st && st.length >= 1) h += `<div>ไฟเตือนเครื่องยนต์ (MIL): <b>${st[0] & 0x80 ? 'ติด' : 'ดับ'}</b> · จำนวนรหัส ${st[0] & 0x7F}</div>`;
+    for (const [m, label] of [[3, 'รหัสที่เก็บไว้'], [7, 'รหัสรอยืนยัน'], [0x0A, 'รหัสถาวร']]) {
+      const lines = await cmd('0' + m.toString(16).toUpperCase(), 5000);
+      if (!lines) { h += `<div class="gzmut">${label}: ไม่ตอบสนอง</div>`; continue; }
+      const L = parseDtc(lines, m);
+      h += `<div style="margin-top:8px">${label}: ${L.length ? L.length + ' รหัส' : 'ไม่มี'}</div>` + L.map(dtcLine).join('');
+    }
+    out.innerHTML = h;
+  }
+  async function clearDtc() {
+    if (!E) return;
+    if (!confirm('ลบรหัสเสียและดับไฟเตือนเครื่องยนต์?\nค่าที่ ECU เรียนรู้ไว้อาจถูกรีเซ็ต และรถอาจไม่ผ่านการตรวจมลพิษจนกว่าจะขับครบรอบ')) return;
+    const r = await cmd('04', 5000);
+    $('gzDtcOut').textContent = r && r.join(' ').replace(/\s/g, '').includes('44') ? 'ลบรหัสเสียแล้ว — ถ้าปัญหายังอยู่ รหัสจะกลับมาเอง' : 'ลบไม่สำเร็จ (' + (r ? r.join(' ') : 'ไม่ตอบสนอง') + ') — บางรุ่นต้องดับเครื่องแต่กุญแจ ON ก่อน';
+  }
+  $('gzDtcRead').onclick = readDtc; $('gzDtcClr').onclick = clearDtc;
+  const showDtc = () => { $('gzDtc').style.display = mode === 'car' && running ? '' : 'none'; };
+  setInterval(showDtc, 500);
+  window.gaugeApi_parseDtc = parseDtc;
+
+  // รับค่าจากหน้าข้อมูลสดของมอเตอร์ไซค์
+  window.gaugeFeed = o => {
+    if (mode !== 'bike') return;
+    for (const k in o) if (o[k] !== null && o[k] !== undefined && !isNaN(o[k])) V[k] = o[k];
+    dirty = true; setSt('รับข้อมูลมอเตอร์ไซค์อยู่', true);
+  };
+  window.gaugeApi = {CAT, setMode, get V() { return V; }, query, _setE: e => { E = e; }, _init: async () => { await elmInit(); }, get supported() { return supported; }};
+
+  buildDials(); buildChips(); buildTiles(); setMode('car'); requestAnimationFrame(frame);
 })();
 </script>
 </body>
